@@ -147,6 +147,17 @@
     </div>
   </div>
 
+  <!-- Banner Peringatan Keamanan / Auth Error -->
+  <div id="authErrorBanner" class="alert alert-danger d-none rounded-4 shadow-sm mb-3" role="alert">
+    <div class="d-flex align-items-start gap-2">
+      <i class="bi bi-shield-lock-fill fs-5 mt-1"></i>
+      <div>
+        <div class="fw-bold">Koneksi Terkunci</div>
+        <div id="authErrorText" class="small">Token keluarga belum diisi atau tidak cocok. Silakan cek di menu Pengaturan.</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Banner Reminder Tagihan (Hanya untuk Dewasa) -->
   <div id="reminderBanner" class="alert alert-warning d-none rounded-4 shadow-sm mb-3" role="alert">
     <div class="d-flex align-items-start gap-2">
@@ -300,7 +311,7 @@
           </div>
           <div class="col-7">
             <label class="form-label small fw-semibold">Catatan</label>
-            <input type="text" class="form-control" id="inputCatatan" placeholder="Keterangan singkat">
+            <input type="text" class="form-control" id="inputCatatan" maxlength="200" placeholder="Keterangan singkat">
           </div>
         </div>
 
@@ -470,11 +481,11 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label small">Nama Tagihan</label>
-            <input type="text" class="form-control" id="billName" placeholder="Contoh: Listrik PLN / WiFi / IPL" required>
+            <input type="text" class="form-control" id="billName" maxlength="100" placeholder="Contoh: Listrik PLN / WiFi / IPL" required>
           </div>
           <div class="mb-3">
             <label class="form-label small">Estimasi Nominal (Rp)</label>
-            <input type="number" class="form-control" id="billAmount" placeholder="350000" required>
+            <input type="number" class="form-control" id="billAmount" placeholder="350000" required min="1">
           </div>
           <div class="mb-3">
             <label class="form-label small">Tanggal Jatuh Tempo (1 - 31)</label>
@@ -494,7 +505,7 @@
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold">Pengaturan & Anggota Keluarga</h6>
+        <h6 class="modal-title fw-bold">Pengaturan & Keamanan</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -504,24 +515,35 @@
           <select class="form-select" id="deviceOwnerSelect"></select>
         </div>
 
-        <!-- Koneksi API -->
+        <!-- Koneksi API & Token Rahasia -->
         <div class="mb-3">
           <label class="form-label small fw-semibold">URL Google Apps Script Web App</label>
           <input type="url" class="form-control form-control-sm" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
         </div>
 
-        <button type="button" class="btn btn-primary w-100 mb-3" onclick="saveSettings()">Simpan Pengaturan Perangkat</button>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Token Rahasia Keluarga (FAMILY_TOKEN)</label>
+          <div class="input-group input-group-sm">
+            <input type="password" class="form-control" id="familyTokenInput" placeholder="Sesuai Script Properties di Apps Script">
+            <button class="btn btn-outline-secondary" type="button" onclick="toggleTokenVisibility()">
+              <i class="bi bi-eye" id="tokenEyeIcon"></i>
+            </button>
+          </div>
+          <small class="text-muted" style="font-size: 0.72rem;">Wajib diisi agar aplikasi dapat membaca & menyimpan data ke Google Sheets.</small>
+        </div>
+
+        <button type="button" class="btn btn-primary w-100 mb-3" onclick="saveSettings()">Simpan & Hubungkan</button>
 
         <!-- Kelola Anggota Keluarga & Link Undangan (Admin Only) -->
         <div id="adminMemberSection" class="border-top pt-3">
-          <h6 class="fw-bold small mb-2">Anggota Keluarga & Link HP</h6>
+          <h6 class="fw-bold small mb-2">Anggota Keluarga & Link HP Aman</h6>
           <div id="settingsMemberList" class="d-flex flex-column gap-2 mb-3"></div>
 
           <div class="p-2 rounded-3 bg-body-tertiary border">
             <div class="small fw-semibold mb-2">Tambah Anggota Baru</div>
             <div class="row g-2 mb-2">
               <div class="col-6">
-                <input type="text" class="form-control form-control-sm" id="newMemberName" placeholder="Nama (mis: Eyang / Kakak)">
+                <input type="text" class="form-control form-control-sm" id="newMemberName" maxlength="40" placeholder="Nama (mis: Eyang / Kakak)">
               </div>
               <div class="col-6">
                 <select class="form-select form-select-sm" id="newMemberAgeMode">
@@ -552,6 +574,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
   let API_URL = localStorage.getItem('fk_api_url') || '';
+  let FAMILY_TOKEN = localStorage.getItem('fk_family_token') || '';
   let CURRENT_USER_NAME = localStorage.getItem('fk_user_name') || '';
   let isSyncing = false;
 
@@ -588,6 +611,23 @@
   let expenseChartInstance = null;
   let annualChartInstance = null;
 
+  // ============================================================================
+  // SANITASI XSS & KEAMANAN INPUT
+  // ============================================================================
+  function escapeHtml(unsafe) {
+    return String(unsafe ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function sanitizeColor(color) {
+    const val = String(color || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(val) ? val : '#0d6efd';
+  }
+
   function getActiveProfile() {
     return state.anggota.find(a => a.Nama.toLowerCase() === CURRENT_USER_NAME.toLowerCase()) || state.anggota[0];
   }
@@ -601,21 +641,36 @@
     const now = new Date();
     document.getElementById('currentMonthLabel').innerText = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
 
-    // Baca parameter link undangan (?api=...&user=...)
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('api')) {
-      API_URL = decodeURIComponent(params.get('api'));
+    // Baca parameter link undangan dari URL Hash (#api=...&token=...&user=...)
+    // Hash tidak dikirim ke server HTTP sehingga aman dari server log
+    const rawHash = window.location.hash ? window.location.hash.substring(1) : '';
+    const hashParams = new URLSearchParams(rawHash);
+    const queryParams = new URLSearchParams(window.location.search);
+
+    const incomingApi = hashParams.get('api') || queryParams.get('api');
+    const incomingToken = hashParams.get('token') || queryParams.get('token');
+    const incomingUser = hashParams.get('user') || queryParams.get('user');
+
+    if (incomingApi) {
+      API_URL = decodeURIComponent(incomingApi).trim();
       localStorage.setItem('fk_api_url', API_URL);
     }
-    if (params.get('user')) {
-      CURRENT_USER_NAME = decodeURIComponent(params.get('user'));
+    if (incomingToken) {
+      FAMILY_TOKEN = decodeURIComponent(incomingToken).trim();
+      localStorage.setItem('fk_family_token', FAMILY_TOKEN);
+    }
+    if (incomingUser) {
+      CURRENT_USER_NAME = decodeURIComponent(incomingUser).trim();
       localStorage.setItem('fk_user_name', CURRENT_USER_NAME);
     }
-    if (params.get('api') || params.get('user')) {
+
+    // Bersihkan hash/query dari bilah alamat browser segera setelah dibaca
+    if (incomingApi || incomingToken || incomingUser) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
 
     document.getElementById('apiUrlInput').value = API_URL;
+    document.getElementById('familyTokenInput').value = FAMILY_TOKEN;
 
     if (API_URL) {
       await loadData();
@@ -626,7 +681,7 @@
 
   // Auto-sync setiap kali layar aplikasi kembali aktif dari background HP
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && API_URL && !isSyncing) {
+    if (document.visibilityState === 'visible' && API_URL && FAMILY_TOKEN && !isSyncing) {
       loadData();
     }
   });
@@ -659,8 +714,8 @@
     const isAdmin = profile.Peran === 'Admin';
 
     const badge = document.getElementById('headerUserBadge');
-    badge.innerText = profile.Nama;
-    badge.style.backgroundColor = profile.Warna || '#0d6efd';
+    badge.textContent = profile.Nama;
+    badge.style.backgroundColor = sanitizeColor(profile.Warna);
     document.getElementById('deviceOwnerSelect').value = profile.Nama;
 
     document.body.classList.remove('mode-lansia');
@@ -678,36 +733,36 @@
     document.getElementById('memberFilterWrap').classList.toggle('d-none', !isAdmin || mode === 'Lansia');
 
     if (mode === 'Anak') {
-      document.getElementById('saldoTitle').innerText = 'Sisa Uang Saku Saya';
+      document.getElementById('saldoTitle').textContent = 'Sisa Uang Saku Saya';
       document.getElementById('lblStatMasuk').innerHTML = '<i class="bi bi-arrow-down-circle"></i> Uang Masuk';
       document.getElementById('lblStatKeluar').innerHTML = '<i class="bi bi-arrow-up-circle"></i> Jajan';
       document.getElementById('lblStatInvest').innerHTML = '<i class="bi bi-piggy-bank"></i> Tabungan';
-      document.getElementById('lblBtnKeluar').innerText = 'Jajan / Beli';
-      document.getElementById('lblBtnMasuk').innerText = 'Uang Masuk';
-      document.getElementById('lblBtnInvest').innerText = 'Menabung';
+      document.getElementById('lblBtnKeluar').textContent = 'Jajan / Beli';
+      document.getElementById('lblBtnMasuk').textContent = 'Uang Masuk';
+      document.getElementById('lblBtnInvest').textContent = 'Menabung';
       document.getElementById('healthBarCard').classList.add('d-none');
-      document.getElementById('chartTitle').innerText = 'Jajan Dipakai Untuk Apa?';
+      document.getElementById('chartTitle').textContent = 'Jajan Dipakai Untuk Apa?';
     } else if (mode === 'Lansia') {
       document.body.classList.add('mode-lansia');
       document.getElementById('seniorQuickActions').classList.remove('d-none');
-      document.getElementById('saldoTitle').innerText = 'Sisa Uang Bulan Ini';
-      document.getElementById('lblStatMasuk').innerHTML = 'Uang Masuk';
-      document.getElementById('lblStatKeluar').innerHTML = 'Uang Keluar';
-      document.getElementById('lblStatInvest').innerHTML = 'Tabungan';
-      document.getElementById('lblBtnKeluar').innerText = 'Uang Keluar';
-      document.getElementById('lblBtnMasuk').innerText = 'Uang Masuk';
-      document.getElementById('lblBtnInvest').innerText = 'Tabungan';
+      document.getElementById('saldoTitle').textContent = 'Sisa Uang Bulan Ini';
+      document.getElementById('lblStatMasuk').textContent = 'Uang Masuk';
+      document.getElementById('lblStatKeluar').textContent = 'Uang Keluar';
+      document.getElementById('lblStatInvest').textContent = 'Tabungan';
+      document.getElementById('lblBtnKeluar').textContent = 'Uang Keluar';
+      document.getElementById('lblBtnMasuk').textContent = 'Uang Masuk';
+      document.getElementById('lblBtnInvest').textContent = 'Tabungan';
       document.getElementById('chartCard').classList.add('d-none');
       document.getElementById('healthBarCard').classList.add('d-none');
     } else {
-      document.getElementById('saldoTitle').innerText = 'Sisa Saldo Kas Bulan Ini';
+      document.getElementById('saldoTitle').textContent = 'Sisa Saldo Kas Bulan Ini';
       document.getElementById('lblStatMasuk').innerHTML = '<i class="bi bi-arrow-down-circle"></i> Pemasukan';
       document.getElementById('lblStatKeluar').innerHTML = '<i class="bi bi-arrow-up-circle"></i> Pengeluaran';
       document.getElementById('lblStatInvest').innerHTML = '<i class="bi bi-graph-up-arrow"></i> Investasi';
-      document.getElementById('lblBtnKeluar').innerText = 'Keluar';
-      document.getElementById('lblBtnMasuk').innerText = 'Masuk';
-      document.getElementById('lblBtnInvest').innerText = 'Investasi';
-      document.getElementById('chartTitle').innerText = 'Proporsi Pengeluaran Konsumtif';
+      document.getElementById('lblBtnKeluar').textContent = 'Keluar';
+      document.getElementById('lblBtnMasuk').textContent = 'Masuk';
+      document.getElementById('lblBtnInvest').textContent = 'Investasi';
+      document.getElementById('chartTitle').textContent = 'Proporsi Pengeluaran Konsumtif';
     }
 
     renderCategoryCards();
@@ -721,50 +776,70 @@
   }
 
   function populateMemberSelectors() {
-    document.getElementById('onboardingMemberButtons').innerHTML = state.anggota.map(a => `
-      <button class="btn py-2 fw-bold text-white" style="background-color:${a.Warna || '#0d6efd'}" onclick="selectInitialUser('${a.Nama}')">
-        Saya ${a.Nama} <span class="badge bg-light text-dark ms-1">${a.ModeUsia}</span>
-      </button>
-    `).join('');
+    document.getElementById('onboardingMemberButtons').innerHTML = state.anggota.map(a => {
+      const safeName = escapeHtml(a.Nama);
+      const safeMode = escapeHtml(a.ModeUsia);
+      const safeColor = sanitizeColor(a.Warna);
+      return `
+        <button class="btn py-2 fw-bold text-white" style="background-color:${safeColor}" data-member="${safeName}" onclick="selectInitialUser(this.dataset.member)">
+          Saya ${safeName} <span class="badge bg-light text-dark ms-1">${safeMode}</span>
+        </button>
+      `;
+    }).join('');
 
     document.getElementById('deviceOwnerSelect').innerHTML = state.anggota.map(a =>
-      `<option value="${a.Nama}">${a.Nama} (${a.ModeUsia})</option>`
+      `<option value="${escapeHtml(a.Nama)}">${escapeHtml(a.Nama)} (${escapeHtml(a.ModeUsia)})</option>`
     ).join('');
 
     const filterHtml = [
       `<input type="radio" class="btn-check" name="filterMember" id="f-all" value="Semua" checked onchange="renderDashboard()">
        <label class="btn btn-outline-primary btn-sm" for="f-all">Semua</label>`
-    ].concat(state.anggota.map(a => `
-      <input type="radio" class="btn-check" name="filterMember" id="f-${a.ID}" value="${a.Nama}" onchange="renderDashboard()">
-      <label class="btn btn-outline-primary btn-sm" for="f-${a.ID}">${a.Nama}</label>
-    `)).join('');
+    ].concat(state.anggota.map(a => {
+      const safeId = escapeHtml(a.ID);
+      const safeName = escapeHtml(a.Nama);
+      return `
+        <input type="radio" class="btn-check" name="filterMember" id="f-${safeId}" value="${safeName}" onchange="renderDashboard()">
+        <label class="btn btn-outline-primary btn-sm" for="f-${safeId}">${safeName}</label>
+      `;
+    })).join('');
     document.getElementById('dynamicMemberFilters').innerHTML = filterHtml;
 
-    document.getElementById('settingsMemberList').innerHTML = state.anggota.map(a => `
-      <div class="d-flex justify-content-between align-items-center p-2 rounded border bg-body">
-        <div>
-          <span class="badge me-1" style="background-color:${a.Warna || '#0d6efd'}">${a.Nama}</span>
-          <small class="text-muted">${a.ModeUsia} • ${a.Peran}</small>
+    document.getElementById('settingsMemberList').innerHTML = state.anggota.map(a => {
+      const safeId = escapeHtml(a.ID);
+      const safeName = escapeHtml(a.Nama);
+      const safeMode = escapeHtml(a.ModeUsia);
+      const safeRole = escapeHtml(a.Peran);
+      const safeColor = sanitizeColor(a.Warna);
+      return `
+        <div class="d-flex justify-content-between align-items-center p-2 rounded border bg-body">
+          <div>
+            <span class="badge me-1" style="background-color:${safeColor}">${safeName}</span>
+            <small class="text-muted">${safeMode} • ${safeRole}</small>
+          </div>
+          <div class="d-flex gap-1">
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" data-member="${safeName}" onclick="copyInviteLink(this.dataset.member)" title="Salin Link HP ${safeName}">
+              <i class="bi bi-link-45deg"></i> Link
+            </button>
+            ${state.anggota.length > 1 ? `<button class="btn btn-sm btn-outline-danger py-0 px-2" data-id="${safeId}" data-member="${safeName}" onclick="removeMember(this.dataset.id, this.dataset.member)"><i class="bi bi-x"></i></button>` : ''}
+          </div>
         </div>
-        <div class="d-flex gap-1">
-          <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="copyInviteLink('${a.Nama}')" title="Salin Link HP ${a.Nama}">
-            <i class="bi bi-link-45deg"></i> Link
-          </button>
-          ${state.anggota.length > 1 ? `<button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removeMember('${a.ID}', '${a.Nama}')"><i class="bi bi-x"></i></button>` : ''}
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   function copyInviteLink(memberName) {
+    if (!API_URL || !FAMILY_TOKEN) {
+      return alert('Isi URL Google Apps Script dan Token Rahasia Keluarga terlebih dahulu, lalu klik Simpan & Hubungkan.');
+    }
     const baseUrl = window.location.origin + window.location.pathname;
-    const params = new URLSearchParams();
-    if (API_URL) params.set('api', API_URL);
-    params.set('user', memberName);
-    const fullLink = baseUrl + '?' + params.toString();
+    const hashParams = new URLSearchParams();
+    hashParams.set('api', API_URL);
+    hashParams.set('token', FAMILY_TOKEN);
+    hashParams.set('user', memberName);
+    const fullLink = baseUrl + '#' + hashParams.toString();
 
     navigator.clipboard.writeText(fullLink).then(() => {
-      alert(`Link khusus untuk HP ${memberName} berhasil disalin!\n\nKirim link ini ke WhatsApp ${memberName}, lalu buka dan pilih "Add to Home Screen".`);
+      alert(`Link aman untuk HP ${memberName} berhasil disalin!\n\nKirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to Home Screen".`);
     });
   }
 
@@ -803,10 +878,11 @@
       if (isSelected) {
         document.getElementById('inputKategori').value = c.NamaDewasa;
       }
+      const safeIcon = /^bi-[a-z0-9-]+$/.test(String(c.Ikon || '')) ? c.Ikon : 'bi-tag-fill';
       return `
-        <div class="cat-card ${isSelected ? 'selected' : ''}" onclick="selectCategoryCard(this, '${c.NamaDewasa}')">
-          <i class="bi ${c.Ikon || 'bi-tag-fill'}"></i>
-          <span>${label}</span>
+        <div class="cat-card ${isSelected ? 'selected' : ''}" data-cat="${escapeHtml(c.NamaDewasa)}" onclick="selectCategoryCard(this, this.dataset.cat)">
+          <i class="bi ${safeIcon}"></i>
+          <span>${escapeHtml(label)}</span>
         </div>
       `;
     }).join('');
@@ -830,8 +906,8 @@
     const file = event.target.files[0];
     if (!file) return;
 
-    if (!API_URL) {
-      alert('Hubungkan URL Google Apps Script terlebih dahulu di menu Pengaturan untuk memakai fitur Scan Struk AI.');
+    if (!API_URL || !FAMILY_TOKEN) {
+      alert('Hubungkan URL Google Apps Script & Token Keluarga terlebih dahulu di menu Pengaturan untuk memakai fitur Scan Struk AI.');
       event.target.value = '';
       return;
     }
@@ -840,16 +916,19 @@
     const statusText = document.getElementById('scanStatusText');
     statusBox.classList.remove('d-none', 'alert-danger', 'alert-success');
     statusBox.classList.add('alert-info');
-    statusText.innerText = 'Mengompres & membaca struk dengan AI...';
+    statusText.textContent = 'Mengompres & membaca struk dengan AI...';
 
     try {
       const compressedBase64 = await compressImageToBase64(file, 900, 0.75);
       const expenseCats = state.kategori.filter(c => c.Tipe === 'Pengeluaran').map(c => c.NamaDewasa);
+      const profile = getActiveProfile();
 
       const res = await fetch(API_URL, {
         method: 'POST',
         body: JSON.stringify({
           action: 'scanReceipt',
+          token: FAMILY_TOKEN,
+          requester: profile.Nama,
           mimeType: 'image/jpeg',
           imageBase64: compressedBase64,
           categories: expenseCats
@@ -867,14 +946,14 @@
 
         statusBox.classList.remove('alert-info');
         statusBox.classList.add('alert-success');
-        statusText.innerText = 'Struk terbaca! Silakan periksa lalu ketuk Simpan.';
+        statusText.textContent = 'Struk terbaca! Silakan periksa lalu ketuk Simpan.';
       } else {
         throw new Error(result.message || 'Gagal membaca struk');
       }
     } catch (err) {
       statusBox.classList.remove('alert-info');
       statusBox.classList.add('alert-danger');
-      statusText.innerText = 'Gagal scan struk: ' + err.message;
+      statusText.textContent = 'Gagal scan struk: ' + err.message;
     } finally {
       event.target.value = '';
     }
@@ -910,15 +989,33 @@
   // DATA SYNC, DASHBOARD, REKAP & CRUD
   // ============================================================================
   async function loadData() {
-    if (!API_URL || isSyncing) return renderAll();
+    const authBanner = document.getElementById('authErrorBanner');
+    if (!API_URL) {
+      authBanner.classList.add('d-none');
+      return renderAll();
+    }
+    if (!FAMILY_TOKEN) {
+      authBanner.classList.remove('d-none');
+      document.getElementById('authErrorText').textContent = 'Token Rahasia Keluarga (FAMILY_TOKEN) belum diisi di menu Pengaturan.';
+      return renderAll();
+    }
+    if (isSyncing) return;
+
     isSyncing = true;
     const refreshIcon = document.querySelector('#btnRefresh i');
     if (refreshIcon) refreshIcon.classList.add('text-primary');
 
     try {
-      const res = await fetch(API_URL + '?action=getData&_t=' + Date.now());
+      const query = new URLSearchParams({
+        action: 'getData',
+        token: FAMILY_TOKEN,
+        _t: Date.now().toString()
+      });
+      const res = await fetch(API_URL + '?' + query.toString());
       const data = await res.json();
+
       if (data.status === 'success') {
+        authBanner.classList.add('d-none');
         state.hasGemini = data.hasGemini;
         if (data.anggota && data.anggota.length) state.anggota = data.anggota;
         if (data.kategori && data.kategori.length) state.kategori = data.kategori;
@@ -927,6 +1024,9 @@
         populateMemberSelectors();
         applyAdaptiveUI();
         renderAll();
+      } else {
+        authBanner.classList.remove('d-none');
+        document.getElementById('authErrorText').textContent = data.message || 'Akses ditolak oleh server.';
       }
     } catch (err) {
       console.error(err);
@@ -981,15 +1081,15 @@
       }
     });
 
-    document.getElementById('statMasuk').innerText = formatRp(masuk);
-    document.getElementById('statKeluar').innerText = formatRp(keluar);
-    document.getElementById('statInvest').innerText = formatRp(invest);
-    document.getElementById('statSaldo').innerText = formatRp(masuk - keluar - invest);
+    document.getElementById('statMasuk').textContent = formatRp(masuk);
+    document.getElementById('statKeluar').textContent = formatRp(keluar);
+    document.getElementById('statInvest').textContent = formatRp(invest);
+    document.getElementById('statSaldo').textContent = formatRp(masuk - keluar - invest);
 
     const expPct = masuk > 0 ? Math.round((keluar / masuk) * 100) : 0;
     const invPct = masuk > 0 ? Math.round((invest / masuk) * 100) : 0;
-    document.getElementById('expenseRatioText').innerText = `${expPct}% dari pemasukan`;
-    document.getElementById('investRatioText').innerText = `${invPct}%`;
+    document.getElementById('expenseRatioText').textContent = `${expPct}% dari pemasukan`;
+    document.getElementById('investRatioText').textContent = `${invPct}%`;
     const bar = document.getElementById('expenseRatioBar');
     bar.style.width = Math.min(expPct, 100) + '%';
     bar.className = 'progress-bar ' + (expPct > 95 ? 'bg-danger' : (expPct > 80 ? 'bg-warning' : 'bg-success'));
@@ -1022,7 +1122,7 @@
     const isMasuk = t.Tipe === 'Pemasukan';
     const isInvest = t.Tipe === 'Investasi';
     const memberObj = state.anggota.find(a => a.Nama === t.Anggota);
-    const badgeColor = memberObj ? memberObj.Warna : '#6c757d';
+    const badgeColor = sanitizeColor(memberObj ? memberObj.Warna : '#6c757d');
     const amountClass = isMasuk ? 'text-success' : (isInvest ? 'text-invest' : 'text-danger');
     const prefix = isMasuk ? '+' : (isInvest ? '↗' : '-');
     const tgl = String(t.Tanggal).slice(0, 10);
@@ -1032,17 +1132,22 @@
     const catLabel = (profile.ModeUsia === 'Anak' && catObj) ? catObj.NamaAnak : t.Kategori;
 
     const canDelete = allowDeleteBtn && (profile.Peran === 'Admin' || (t.Anggota === profile.Nama && tgl === todayStr));
+    const safeId = escapeHtml(t.ID);
+    const safeMember = escapeHtml(t.Anggota);
+    const safeCat = escapeHtml(catLabel);
+    const safeDate = escapeHtml(tgl);
+    const safeNote = t.Catatan ? ' • ' + escapeHtml(t.Catatan) : '';
 
     return `
       <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
         <div>
-          <span class="badge me-1" style="background-color:${badgeColor}">${t.Anggota}</span>
-          <span class="fw-semibold small">${catLabel}</span>
-          <div class="text-muted" style="font-size: 0.74rem;">${tgl} ${t.Catatan ? '• ' + t.Catatan : ''}</div>
+          <span class="badge me-1" style="background-color:${badgeColor}">${safeMember}</span>
+          <span class="fw-semibold small">${safeCat}</span>
+          <div class="text-muted" style="font-size: 0.74rem;">${safeDate}${safeNote}</div>
         </div>
         <div class="d-flex align-items-center gap-2">
           <div class="fw-bold small ${amountClass}">${prefix} ${formatRp(t.Nominal)}</div>
-          ${canDelete ? `<button class="btn btn-sm text-danger p-0 ms-1" onclick="deleteTrx('${t.ID}')" title="Hapus"><i class="bi bi-trash"></i></button>` : ''}
+          ${canDelete ? `<button class="btn btn-sm text-danger p-0 ms-1" data-id="${safeId}" onclick="deleteTrx(this.dataset.id)" title="Hapus"><i class="bi bi-trash"></i></button>` : ''}
         </div>
       </div>
     `;
@@ -1064,9 +1169,9 @@
         method: 'POST',
         body: JSON.stringify({
           action: 'deleteTrx',
+          token: FAMILY_TOKEN,
           id: id,
-          requester: profile.Nama,
-          role: profile.Peran
+          requester: profile.Nama
         })
       });
       const data = await res.json();
@@ -1090,9 +1195,10 @@
 
     const yearSelect = document.getElementById('rekapYearSelect');
     const prevSelected = yearSelect.value || currentYear;
-    yearSelect.innerHTML = Array.from(yearsSet).sort().reverse().map(y =>
-      `<option value="${y}" ${y === prevSelected ? 'selected' : ''}>${y}</option>`
-    ).join('');
+    yearSelect.innerHTML = Array.from(yearsSet).sort().reverse().map(y => {
+      const safeY = escapeHtml(y);
+      return `<option value="${safeY}" ${y === prevSelected ? 'selected' : ''}>${safeY}</option>`;
+    }).join('');
 
     const selectedYear = yearSelect.value;
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -1113,9 +1219,9 @@
       }
     });
 
-    document.getElementById('yrMasuk').innerText = formatRp(yrMasuk);
-    document.getElementById('yrKeluar').innerText = formatRp(yrKeluar);
-    document.getElementById('yrInvest').innerText = formatRp(yrInvest);
+    document.getElementById('yrMasuk').textContent = formatRp(yrMasuk);
+    document.getElementById('yrKeluar').textContent = formatRp(yrKeluar);
+    document.getElementById('yrInvest').textContent = formatRp(yrInvest);
 
     document.getElementById('monthlyRecapBody').innerHTML = monthly.map((m, idx) => `
       <tr>
@@ -1160,23 +1266,25 @@
       const isPaid = b.BulanTerakhirBayar === currentMonth;
       const due = Number(b.TanggalJatuhTempo);
       const diff = due - today;
+      const safeId = escapeHtml(b.ID);
+      const safeName = escapeHtml(b.NamaTagihan);
 
       if (!isPaid && diff <= 5) {
         const statusTxt = diff < 0 ? `Terlambat ${Math.abs(diff)} hari` : (diff === 0 ? 'Jatuh tempo HARI INI' : `Jatuh tempo ${diff} hari lagi`);
-        reminders.push(`<b>${b.NamaTagihan}</b> (${formatRp(b.Nominal)}) - ${statusTxt}`);
+        reminders.push(`<b>${safeName}</b> (${formatRp(b.Nominal)}) - ${statusTxt}`);
       }
 
       return `
         <div class="card card-stat p-3">
           <div class="d-flex justify-content-between align-items-center">
             <div>
-              <div class="fw-bold">${b.NamaTagihan}</div>
+              <div class="fw-bold">${safeName}</div>
               <small class="text-muted">Jatuh tempo tgl ${due} • Estimasi ${formatRp(b.Nominal)}</small>
             </div>
             <div>
               ${isPaid
                 ? '<span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-circle-fill"></i> Lunas</span>'
-                : `<button class="btn btn-sm btn-warning fw-semibold" onclick="openPayBillModal('${b.ID}', '${b.NamaTagihan}', ${b.Nominal})">Bayar</button>`
+                : `<button class="btn btn-sm btn-warning fw-semibold" data-id="${safeId}" data-name="${safeName}" data-nominal="${Number(b.Nominal)}" onclick="openPayBillModal(this.dataset.id, this.dataset.name, this.dataset.nominal)">Bayar</button>`
               }
             </div>
           </div>
@@ -1198,9 +1306,9 @@
   function openPayBillModal(id, nama, nominal) {
     const profile = getActiveProfile();
     document.getElementById('payBillId').value = id;
-    document.getElementById('payBillTitle').innerText = nama;
+    document.getElementById('payBillTitle').textContent = nama;
     document.getElementById('payBillActualAmount').value = nominal;
-    document.getElementById('payBillPayerName').innerText = profile.Nama;
+    document.getElementById('payBillPayerName').textContent = profile.Nama;
     new bootstrap.Modal(document.getElementById('payBillModal')).show();
   }
 
@@ -1209,27 +1317,30 @@
     const btn = document.getElementById('btnConfirmPayBill');
     if (btn.disabled) return;
     btn.disabled = true;
-    btn.innerText = 'Memproses...';
+    btn.textContent = 'Memproses...';
 
     const profile = getActiveProfile();
     const id = document.getElementById('payBillId').value;
-    const nama = document.getElementById('payBillTitle').innerText;
+    const nama = document.getElementById('payBillTitle').textContent;
     const actualNominal = Number(document.getElementById('payBillActualAmount').value);
     const currentMonth = new Date().toISOString().slice(0, 7);
     const clientId = generateClientId('TRX');
 
     try {
       if (API_URL) {
-        await fetch(API_URL, {
+        const res = await fetch(API_URL, {
           method: 'POST',
           body: JSON.stringify({
             action: 'payBill',
+            token: FAMILY_TOKEN,
             clientId: clientId,
             id: id,
             anggota: profile.Nama,
             actualNominal: actualNominal
           })
         });
+        const data = await res.json();
+        if (data.status !== 'success') return alert(data.message);
         await loadData();
       } else {
         const bill = state.tagihan.find(b => b.ID === id);
@@ -1253,7 +1364,7 @@
       bootstrap.Modal.getInstance(document.getElementById('payBillModal')).hide();
     } finally {
       btn.disabled = false;
-      btn.innerText = 'Tandai Lunas & Catat';
+      btn.textContent = 'Tandai Lunas & Catat';
     }
   }
 
@@ -1272,7 +1383,6 @@
     const tipeVal = document.querySelector('input[name="tipe"]:checked').value;
     const katVal = document.getElementById('inputKategori').value;
 
-    // Cek potensi duplikasi dengan transaksi yang sudah ada (termasuk oleh anggota lain)
     const possibleDup = state.transaksi.find(t =>
       String(t.Tanggal).slice(0, 10) === tglVal &&
       t.Tipe === tipeVal &&
@@ -1288,7 +1398,7 @@
     }
 
     btn.disabled = true;
-    btn.innerText = 'Menyimpan...';
+    btn.textContent = 'Menyimpan...';
 
     const profile = getActiveProfile();
     const clientId = generateClientId('TRX');
@@ -1304,10 +1414,11 @@
 
     try {
       if (API_URL) {
-        await fetch(API_URL, {
+        const res = await fetch(API_URL, {
           method: 'POST',
           body: JSON.stringify({
             action: 'addTrx',
+            token: FAMILY_TOKEN,
             clientId: newTrx.ID,
             tanggal: newTrx.Tanggal,
             anggota: newTrx.Anggota,
@@ -1317,6 +1428,8 @@
             catatan: newTrx.Catatan
           })
         });
+        const data = await res.json();
+        if (data.status !== 'success') return alert(data.message);
         await loadData();
       } else {
         state.transaksi.push(newTrx);
@@ -1342,6 +1455,7 @@
     if (btn.disabled) return;
     btn.disabled = true;
 
+    const profile = getActiveProfile();
     const nama = document.getElementById('billName').value;
     const nominal = Number(document.getElementById('billAmount').value);
     const tglJatuhTempo = Number(document.getElementById('billDue').value);
@@ -1349,10 +1463,20 @@
 
     try {
       if (API_URL) {
-        await fetch(API_URL, {
+        const res = await fetch(API_URL, {
           method: 'POST',
-          body: JSON.stringify({ action: 'addBill', clientId, nama, nominal, tglJatuhTempo })
+          body: JSON.stringify({
+            action: 'addBill',
+            token: FAMILY_TOKEN,
+            requester: profile.Nama,
+            clientId,
+            nama,
+            nominal,
+            tglJatuhTempo
+          })
         });
+        const data = await res.json();
+        if (data.status !== 'success') return alert(data.message);
         await loadData();
       } else {
         state.tagihan.push({
@@ -1387,6 +1511,7 @@
     }
 
     btn.disabled = true;
+    const profile = getActiveProfile();
     const colors = ['#0d6efd', '#d63384', '#fd7e14', '#198754', '#6f42c1', '#20c997'];
     const warna = colors[state.anggota.length % colors.length];
 
@@ -1394,7 +1519,15 @@
       if (API_URL) {
         const res = await fetch(API_URL, {
           method: 'POST',
-          body: JSON.stringify({ action: 'addMember', nama, modeUsia, peran, warna })
+          body: JSON.stringify({
+            action: 'addMember',
+            token: FAMILY_TOKEN,
+            requester: profile.Nama,
+            nama,
+            modeUsia,
+            peran,
+            warna
+          })
         });
         const data = await res.json();
         if (data.status !== 'success') return alert(data.message);
@@ -1411,11 +1544,20 @@
 
   async function removeMember(id, nama) {
     if (!confirm(`Nonaktifkan anggota "${nama}"? Riwayat transaksinya tetap aman.`)) return;
+    const profile = getActiveProfile();
+
     if (API_URL) {
-      await fetch(API_URL, {
+      const res = await fetch(API_URL, {
         method: 'POST',
-        body: JSON.stringify({ action: 'removeMember', id })
+        body: JSON.stringify({
+          action: 'removeMember',
+          token: FAMILY_TOKEN,
+          requester: profile.Nama,
+          id
+        })
       });
+      const data = await res.json();
+      if (data.status !== 'success') return alert(data.message);
       await loadData();
     } else {
       state.anggota = state.anggota.filter(a => a.ID !== id);
@@ -1425,15 +1567,27 @@
 
   function saveSettings() {
     API_URL = document.getElementById('apiUrlInput').value.trim();
+    FAMILY_TOKEN = document.getElementById('familyTokenInput').value.trim();
     CURRENT_USER_NAME = document.getElementById('deviceOwnerSelect').value;
+
     localStorage.setItem('fk_api_url', API_URL);
+    localStorage.setItem('fk_family_token', FAMILY_TOKEN);
     localStorage.setItem('fk_user_name', CURRENT_USER_NAME);
+
     bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
     if (API_URL) loadData();
     else {
       applyAdaptiveUI();
       renderAll();
     }
+  }
+
+  function toggleTokenVisibility() {
+    const input = document.getElementById('familyTokenInput');
+    const icon = document.getElementById('tokenEyeIcon');
+    const isPass = input.type === 'password';
+    input.type = isPass ? 'text' : 'password';
+    icon.className = isPass ? 'bi bi-eye-slash' : 'bi bi-eye';
   }
 
   function formatRp(num) {
