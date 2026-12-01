@@ -135,7 +135,7 @@
       <small class="text-muted" id="currentMonthLabel">Periode Bulan Ini</small>
     </div>
     <div class="d-flex gap-2">
-      <button class="btn btn-sm btn-outline-secondary rounded-circle" onclick="loadData()" title="Refresh">
+      <button class="btn btn-sm btn-outline-secondary rounded-circle" id="btnRefresh" onclick="loadData()" title="Refresh">
         <i class="bi bi-arrow-clockwise"></i>
       </button>
       <button class="btn btn-sm btn-outline-secondary rounded-circle" onclick="toggleTheme()" title="Tema">
@@ -451,7 +451,7 @@
           <small class="text-muted">Otomatis dicatat sebagai Pengeluaran atas nama <b id="payBillPayerName"></b>.</small>
         </div>
         <div class="modal-footer">
-          <button type="submit" class="btn btn-success w-100 fw-bold">Tandai Lunas & Catat</button>
+          <button type="submit" class="btn btn-success w-100 fw-bold" id="btnConfirmPayBill">Tandai Lunas & Catat</button>
         </div>
       </form>
     </div>
@@ -482,7 +482,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="submit" class="btn btn-primary w-100">Simpan Tagihan</button>
+          <button type="submit" class="btn btn-primary w-100" id="btnSaveBill">Simpan Tagihan</button>
         </div>
       </form>
     </div>
@@ -539,7 +539,7 @@
                 </select>
               </div>
               <div class="col-6">
-                <button type="button" class="btn btn-sm btn-outline-primary w-100" onclick="addNewMember()">+ Tambah</button>
+                <button type="button" class="btn btn-sm btn-outline-primary w-100" id="btnAddMember" onclick="addNewMember()">+ Tambah</button>
               </div>
             </div>
           </div>
@@ -553,6 +553,7 @@
 <script>
   let API_URL = localStorage.getItem('fk_api_url') || '';
   let CURRENT_USER_NAME = localStorage.getItem('fk_user_name') || '';
+  let isSyncing = false;
 
   let state = {
     hasGemini: false,
@@ -591,6 +592,10 @@
     return state.anggota.find(a => a.Nama.toLowerCase() === CURRENT_USER_NAME.toLowerCase()) || state.anggota[0];
   }
 
+  function generateClientId(prefix) {
+    return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('inputTanggal').valueAsDate = new Date();
     const now = new Date();
@@ -617,6 +622,13 @@
     }
 
     initUserSession();
+  });
+
+  // Auto-sync setiap kali layar aplikasi kembali aktif dari background HP
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && API_URL && !isSyncing) {
+      loadData();
+    }
   });
 
   function initUserSession() {
@@ -646,19 +658,16 @@
     const mode = profile.ModeUsia || 'Dewasa';
     const isAdmin = profile.Peran === 'Admin';
 
-    // Header Badge
     const badge = document.getElementById('headerUserBadge');
     badge.innerText = profile.Nama;
     badge.style.backgroundColor = profile.Warna || '#0d6efd';
     document.getElementById('deviceOwnerSelect').value = profile.Nama;
 
-    // Reset class mode
     document.body.classList.remove('mode-lansia');
     document.getElementById('seniorQuickActions').classList.add('d-none');
     document.getElementById('chartCard').classList.remove('d-none');
     document.getElementById('healthBarCard').classList.remove('d-none');
 
-    // Hak akses tab & elemen berdasarkan Peran & ModeUsia
     document.querySelectorAll('.adult-only').forEach(el => {
       el.classList.toggle('d-none', mode === 'Anak' || mode === 'Lansia');
     });
@@ -668,7 +677,6 @@
     document.getElementById('adminMemberSection').classList.toggle('d-none', !isAdmin);
     document.getElementById('memberFilterWrap').classList.toggle('d-none', !isAdmin || mode === 'Lansia');
 
-    // Label adaptif berdasarkan usia
     if (mode === 'Anak') {
       document.getElementById('saldoTitle').innerText = 'Sisa Uang Saku Saya';
       document.getElementById('lblStatMasuk').innerHTML = '<i class="bi bi-arrow-down-circle"></i> Uang Masuk';
@@ -713,19 +721,16 @@
   }
 
   function populateMemberSelectors() {
-    // 1. Onboarding buttons
     document.getElementById('onboardingMemberButtons').innerHTML = state.anggota.map(a => `
       <button class="btn py-2 fw-bold text-white" style="background-color:${a.Warna || '#0d6efd'}" onclick="selectInitialUser('${a.Nama}')">
         Saya ${a.Nama} <span class="badge bg-light text-dark ms-1">${a.ModeUsia}</span>
       </button>
     `).join('');
 
-    // 2. Settings select
     document.getElementById('deviceOwnerSelect').innerHTML = state.anggota.map(a =>
       `<option value="${a.Nama}">${a.Nama} (${a.ModeUsia})</option>`
     ).join('');
 
-    // 3. Dashboard Filter Buttons
     const filterHtml = [
       `<input type="radio" class="btn-check" name="filterMember" id="f-all" value="Semua" checked onchange="renderDashboard()">
        <label class="btn btn-outline-primary btn-sm" for="f-all">Semua</label>`
@@ -735,7 +740,6 @@
     `)).join('');
     document.getElementById('dynamicMemberFilters').innerHTML = filterHtml;
 
-    // 4. Settings Member List + Copy Invite Link
     document.getElementById('settingsMemberList').innerHTML = state.anggota.map(a => `
       <div class="d-flex justify-content-between align-items-center p-2 rounded border bg-body">
         <div>
@@ -906,9 +910,13 @@
   // DATA SYNC, DASHBOARD, REKAP & CRUD
   // ============================================================================
   async function loadData() {
-    if (!API_URL) return renderAll();
+    if (!API_URL || isSyncing) return renderAll();
+    isSyncing = true;
+    const refreshIcon = document.querySelector('#btnRefresh i');
+    if (refreshIcon) refreshIcon.classList.add('text-primary');
+
     try {
-      const res = await fetch(API_URL + '?action=getData');
+      const res = await fetch(API_URL + '?action=getData&_t=' + Date.now());
       const data = await res.json();
       if (data.status === 'success') {
         state.hasGemini = data.hasGemini;
@@ -922,7 +930,9 @@
       }
     } catch (err) {
       console.error(err);
-      alert('Gagal sinkronisasi dengan Google Sheets.');
+    } finally {
+      isSyncing = false;
+      if (refreshIcon) refreshIcon.classList.remove('text-primary');
     }
   }
 
@@ -976,7 +986,6 @@
     document.getElementById('statInvest').innerText = formatRp(invest);
     document.getElementById('statSaldo').innerText = formatRp(masuk - keluar - invest);
 
-    // Health Bar
     const expPct = masuk > 0 ? Math.round((keluar / masuk) * 100) : 0;
     const invPct = masuk > 0 ? Math.round((invest / masuk) * 100) : 0;
     document.getElementById('expenseRatioText').innerText = `${expPct}% dari pemasukan`;
@@ -985,7 +994,6 @@
     bar.style.width = Math.min(expPct, 100) + '%';
     bar.className = 'progress-bar ' + (expPct > 95 ? 'bg-danger' : (expPct > 80 ? 'bg-warning' : 'bg-success'));
 
-    // Doughnut Chart
     const ctx = document.getElementById('expenseChart').getContext('2d');
     if (expenseChartInstance) expenseChartInstance.destroy();
     const labels = Object.keys(catTotals);
@@ -1003,7 +1011,6 @@
       options: { plugins: { legend: { position: 'right', labels: { boxWidth: 11, font: { size: 11 } } } } }
     });
 
-    // 5 Transaksi Terakhir
     const sorted = [...filtered].reverse().slice(0, 5);
     document.getElementById('recentList').innerHTML = sorted.length
       ? sorted.map(t => renderTrxItem(t, false)).join('')
@@ -1024,7 +1031,6 @@
     const catObj = state.kategori.find(c => c.NamaDewasa === t.Kategori);
     const catLabel = (profile.ModeUsia === 'Anak' && catObj) ? catObj.NamaAnak : t.Kategori;
 
-    // Hak akses hapus (Opsi A): Admin bebas, Anggota hanya miliknya di hari sama
     const canDelete = allowDeleteBtn && (profile.Peran === 'Admin' || (t.Anggota === profile.Nama && tgl === todayStr));
 
     return `
@@ -1200,147 +1206,207 @@
 
   async function confirmPayBill(e) {
     e.preventDefault();
+    const btn = document.getElementById('btnConfirmPayBill');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.innerText = 'Memproses...';
+
     const profile = getActiveProfile();
     const id = document.getElementById('payBillId').value;
     const nama = document.getElementById('payBillTitle').innerText;
     const actualNominal = Number(document.getElementById('payBillActualAmount').value);
     const currentMonth = new Date().toISOString().slice(0, 7);
+    const clientId = generateClientId('TRX');
 
-    bootstrap.Modal.getInstance(document.getElementById('payBillModal')).hide();
-
-    if (API_URL) {
-      await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'payBill',
-          id: id,
-          anggota: profile.Nama,
-          actualNominal: actualNominal
-        })
-      });
-      await loadData();
-    } else {
-      const bill = state.tagihan.find(b => b.ID === id);
-      if (bill) {
-        bill.Nominal = actualNominal;
-        bill.BulanTerakhirBayar = currentMonth;
+    try {
+      if (API_URL) {
+        await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'payBill',
+            clientId: clientId,
+            id: id,
+            anggota: profile.Nama,
+            actualNominal: actualNominal
+          })
+        });
+        await loadData();
+      } else {
+        const bill = state.tagihan.find(b => b.ID === id);
+        if (bill) {
+          bill.Nominal = actualNominal;
+          bill.BulanTerakhirBayar = currentMonth;
+        }
+        state.transaksi.push({
+          ID: clientId,
+          Tanggal: new Date().toISOString().slice(0, 10),
+          Anggota: profile.Nama,
+          Tipe: 'Pengeluaran',
+          Kategori: 'Tagihan & Utilitas',
+          Nominal: actualNominal,
+          Catatan: 'Bayar Tagihan: ' + nama
+        });
+        localStorage.setItem('fk_demo_bill', JSON.stringify(state.tagihan));
+        localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
+        renderAll();
       }
-      state.transaksi.push({
-        ID: 'TRX-' + Date.now(),
-        Tanggal: new Date().toISOString().slice(0, 10),
-        Anggota: profile.Nama,
-        Tipe: 'Pengeluaran',
-        Kategori: 'Tagihan & Utilitas',
-        Nominal: actualNominal,
-        Catatan: 'Bayar Tagihan: ' + nama
-      });
-      localStorage.setItem('fk_demo_bill', JSON.stringify(state.tagihan));
-      localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
-      renderAll();
+      bootstrap.Modal.getInstance(document.getElementById('payBillModal')).hide();
+    } finally {
+      btn.disabled = false;
+      btn.innerText = 'Tandai Lunas & Catat';
     }
   }
 
   // ============================================================================
-  // SUBMIT TRANSAKSI, TAGIHAN & ANGGOTA
+  // SUBMIT TRANSAKSI (DENGAN ANTI-DUPLIKASI), TAGIHAN & ANGGOTA
   // ============================================================================
   async function submitTrx(e) {
     e.preventDefault();
+    const btn = document.getElementById('btnSaveTrx');
+    if (btn.disabled) return;
+
     const rawNominal = Number(document.getElementById('inputNominalRaw').value);
     if (!rawNominal || rawNominal <= 0) return alert('Masukkan nominal yang valid.');
 
-    const btn = document.getElementById('btnSaveTrx');
+    const tglVal = document.getElementById('inputTanggal').value;
+    const tipeVal = document.querySelector('input[name="tipe"]:checked').value;
+    const katVal = document.getElementById('inputKategori').value;
+
+    // Cek potensi duplikasi dengan transaksi yang sudah ada (termasuk oleh anggota lain)
+    const possibleDup = state.transaksi.find(t =>
+      String(t.Tanggal).slice(0, 10) === tglVal &&
+      t.Tipe === tipeVal &&
+      t.Kategori === katVal &&
+      Number(t.Nominal) === rawNominal
+    );
+
+    if (possibleDup) {
+      const ok = confirm(
+        `Peringatan Duplikasi:\nSudah ada catatan serupa pada ${tglVal} oleh ${possibleDup.Anggota} sebesar ${formatRp(rawNominal)} (${katVal}).\n\nTetap simpan sebagai transaksi baru?`
+      );
+      if (!ok) return;
+    }
+
     btn.disabled = true;
     btn.innerText = 'Menyimpan...';
 
     const profile = getActiveProfile();
+    const clientId = generateClientId('TRX');
     const newTrx = {
-      ID: 'TRX-' + Date.now(),
-      Tanggal: document.getElementById('inputTanggal').value,
+      ID: clientId,
+      Tanggal: tglVal,
       Anggota: profile.Nama,
-      Tipe: document.querySelector('input[name="tipe"]:checked').value,
-      Kategori: document.getElementById('inputKategori').value,
+      Tipe: tipeVal,
+      Kategori: katVal,
       Nominal: rawNominal,
       Catatan: document.getElementById('inputCatatan').value
     };
 
-    if (API_URL) {
-      await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'addTrx',
-          tanggal: newTrx.Tanggal,
-          anggota: newTrx.Anggota,
-          tipe: newTrx.Tipe,
-          kategori: newTrx.Kategori,
-          nominal: newTrx.Nominal,
-          catatan: newTrx.Catatan
-        })
-      });
-      await loadData();
-    } else {
-      state.transaksi.push(newTrx);
-      localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
-      renderAll();
-    }
+    try {
+      if (API_URL) {
+        await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'addTrx',
+            clientId: newTrx.ID,
+            tanggal: newTrx.Tanggal,
+            anggota: newTrx.Anggota,
+            tipe: newTrx.Tipe,
+            kategori: newTrx.Kategori,
+            nominal: newTrx.Nominal,
+            catatan: newTrx.Catatan
+          })
+        });
+        await loadData();
+      } else {
+        state.transaksi.push(newTrx);
+        localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
+        renderAll();
+      }
 
-    document.getElementById('trxForm').reset();
-    document.getElementById('inputNominalRaw').value = '';
-    document.getElementById('inputTanggal').valueAsDate = new Date();
-    document.getElementById('scanStatusBox').classList.add('d-none');
-    renderCategoryCards();
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Simpan Catatan';
-    switchTab('dashboard');
+      document.getElementById('trxForm').reset();
+      document.getElementById('inputNominalRaw').value = '';
+      document.getElementById('inputTanggal').valueAsDate = new Date();
+      document.getElementById('scanStatusBox').classList.add('d-none');
+      renderCategoryCards();
+      switchTab('dashboard');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Simpan Catatan';
+    }
   }
 
   async function submitBill(e) {
     e.preventDefault();
+    const btn = document.getElementById('btnSaveBill');
+    if (btn.disabled) return;
+    btn.disabled = true;
+
     const nama = document.getElementById('billName').value;
     const nominal = Number(document.getElementById('billAmount').value);
     const tglJatuhTempo = Number(document.getElementById('billDue').value);
+    const clientId = generateClientId('BILL');
 
-    if (API_URL) {
-      await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'addBill', nama, nominal, tglJatuhTempo })
-      });
-      await loadData();
-    } else {
-      state.tagihan.push({
-        ID: 'BILL-' + Date.now(),
-        NamaTagihan: nama,
-        Nominal: nominal,
-        TanggalJatuhTempo: tglJatuhTempo,
-        BulanTerakhirBayar: ''
-      });
-      localStorage.setItem('fk_demo_bill', JSON.stringify(state.tagihan));
-      renderAll();
+    try {
+      if (API_URL) {
+        await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'addBill', clientId, nama, nominal, tglJatuhTempo })
+        });
+        await loadData();
+      } else {
+        state.tagihan.push({
+          ID: clientId,
+          NamaTagihan: nama,
+          Nominal: nominal,
+          TanggalJatuhTempo: tglJatuhTempo,
+          BulanTerakhirBayar: ''
+        });
+        localStorage.setItem('fk_demo_bill', JSON.stringify(state.tagihan));
+        renderAll();
+      }
+
+      e.target.reset();
+      bootstrap.Modal.getInstance(document.getElementById('addBillModal')).hide();
+    } finally {
+      btn.disabled = false;
     }
-
-    e.target.reset();
-    bootstrap.Modal.getInstance(document.getElementById('addBillModal')).hide();
   }
 
   async function addNewMember() {
+    const btn = document.getElementById('btnAddMember');
+    if (btn.disabled) return;
+
     const nama = document.getElementById('newMemberName').value.trim();
     const modeUsia = document.getElementById('newMemberAgeMode').value;
     const peran = document.getElementById('newMemberRole').value;
     if (!nama) return alert('Isi nama panggilan anggota.');
 
+    if (state.anggota.some(a => a.Nama.toLowerCase() === nama.toLowerCase())) {
+      return alert(`Anggota bernama "${nama}" sudah ada.`);
+    }
+
+    btn.disabled = true;
     const colors = ['#0d6efd', '#d63384', '#fd7e14', '#198754', '#6f42c1', '#20c997'];
     const warna = colors[state.anggota.length % colors.length];
 
-    if (API_URL) {
-      await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'addMember', nama, modeUsia, peran, warna })
-      });
-      await loadData();
-    } else {
-      state.anggota.push({ ID: 'USR-' + Date.now(), Nama: nama, ModeUsia: modeUsia, Peran: peran, Warna: warna, Status: 'Aktif' });
-      populateMemberSelectors();
+    try {
+      if (API_URL) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'addMember', nama, modeUsia, peran, warna })
+        });
+        const data = await res.json();
+        if (data.status !== 'success') return alert(data.message);
+        await loadData();
+      } else {
+        state.anggota.push({ ID: generateClientId('USR'), Nama: nama, ModeUsia: modeUsia, Peran: peran, Warna: warna, Status: 'Aktif' });
+        populateMemberSelectors();
+      }
+      document.getElementById('newMemberName').value = '';
+    } finally {
+      btn.disabled = false;
     }
-    document.getElementById('newMemberName').value = '';
   }
 
   async function removeMember(id, nama) {
