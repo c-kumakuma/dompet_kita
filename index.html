@@ -323,7 +323,7 @@
       </div>
     </div>
 
-    <!-- KARTU PEMANTAU ANGGARAN BERTAHAP (V5.1) -->
+    <!-- KARTU PEMANTAU ANGGARAN BERTAHAP -->
     <div id="budgetMonitorCard" class="card card-stat p-3 mb-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <div>
@@ -356,7 +356,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- TAB 2: CATAT TRANSAKSI + PILIH REKENING + SCAN STRUK AI               -->
+  <!-- TAB 2: CATAT TRANSAKSI + PILIH REKENING / E-WALLET + SCAN STRUK AI    -->
   <!-- ===================================================================== -->
   <div id="tab-catat" class="tab-content-panel d-none">
     <div class="card card-stat p-3">
@@ -402,9 +402,9 @@
           <input type="hidden" id="inputNominalRaw">
         </div>
 
-        <!-- Pilihan Rekening / Kartu Kredit -->
+        <!-- Pilihan Rekening / Dompet Digital / Kartu Kredit -->
         <div class="mb-3">
-          <label class="form-label small fw-semibold">Rekening / Kartu Kredit</label>
+          <label class="form-label small fw-semibold">Rekening / Dompet Digital / Kartu Kredit</label>
           <select class="form-select" id="inputRekening" required></select>
         </div>
 
@@ -422,16 +422,16 @@
           </div>
           <div class="col-7">
             <label class="form-label small fw-semibold">Catatan</label>
-            <input type="text" class="form-control" id="inputCatatan" maxlength="200" placeholder="Keterangan / Cicilan 0%">
+            <input type="text" class="form-control" id="inputCatatan" maxlength="200" placeholder="Keterangan / QRIS / Cicilan 0%">
           </div>
         </div>
 
         <div class="mb-3 d-flex flex-wrap gap-1" id="quickTagsWrap">
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Makan siang')">+ Makan siang</span>
+          <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('QRIS')">+ QRIS</span>
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Belanja dapur')">+ Belanja dapur</span>
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Bensin')">+ Bensin</span>
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Cicilan 0%')">+ Cicilan 0%</span>
-          <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Tabungan rutin')">+ Tabungan rutin</span>
         </div>
 
         <button type="submit" class="btn btn-accent w-100 py-2 fw-bold fs-6" id="btnSaveTrx">
@@ -442,14 +442,14 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- TAB 3: REKENING, INVESTASI, KARTU KREDIT & TRANSFER ANTAR REKENING    -->
+  <!-- TAB 3: REKENING, DOMPET DIGITAL, INVESTASI, KARTU KREDIT & TRANSFER   -->
   <!-- ===================================================================== -->
   <div id="tab-rekening" class="tab-content-panel d-none">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <h6 class="fw-bold mb-0">Rekening & Portofolio</h6>
+      <h6 class="fw-bold mb-0">Rekening & Dompet Digital</h6>
       <div class="d-flex gap-1">
         <button class="btn btn-sm btn-outline-accent fw-semibold" onclick="openTransferModal()">
-          <i class="bi bi-arrow-left-right"></i> Transfer
+          <i class="bi bi-arrow-left-right"></i> Transfer / Top Up
         </button>
         <button class="btn btn-sm btn-accent fw-semibold" data-bs-toggle="modal" data-bs-target="#addAccountModal">
           <i class="bi bi-plus-lg"></i> Akun
@@ -457,21 +457,27 @@
       </div>
     </div>
 
-    <!-- Ringkasan Aset & Kewajiban -->
+    <!-- Ringkasan Aset & Kewajiban (2x2 Grid mencakup Dompet Digital) -->
     <div class="row g-2 mb-3 text-center">
-      <div class="col-4">
+      <div class="col-6">
         <div class="card card-stat p-2">
-          <small class="text-muted d-block" style="font-size:0.7rem;">Tabungan/Kas</small>
+          <small class="text-muted d-block" style="font-size:0.7rem;">Tabungan / Kas</small>
           <span class="fw-bold text-success small" id="sumTabungan">Rp 0</span>
         </div>
       </div>
-      <div class="col-4">
+      <div class="col-6">
+        <div class="card card-stat p-2">
+          <small class="text-muted d-block" style="font-size:0.7rem;">Dompet Digital</small>
+          <span class="fw-bold text-info-emphasis small" id="sumEwallet">Rp 0</span>
+        </div>
+      </div>
+      <div class="col-6">
         <div class="card card-stat p-2">
           <small class="text-muted d-block" style="font-size:0.7rem;">Investasi</small>
           <span class="fw-bold text-invest small" id="sumInvestasi">Rp 0</span>
         </div>
       </div>
-      <div class="col-4">
+      <div class="col-6">
         <div class="card card-stat p-2">
           <small class="text-muted d-block" style="font-size:0.7rem;">Tagihan CC</small>
           <span class="fw-bold text-danger small" id="sumKredit">Rp 0</span>
@@ -600,7 +606,7 @@
   </div>
 </div>
 
-<!-- MODAL ATUR ANGGARAN BERTAHAP PER KATEGORI (V5.1) -->
+<!-- MODAL ATUR ANGGARAN BERTAHAP PER KATEGORI -->
 <div class="modal fade" id="budgetSetupModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content rounded-4">
@@ -627,29 +633,32 @@
   </div>
 </div>
 
-<!-- Modal Transfer Antar Rekening / Bayar Kartu Kredit / Cicilan 0% -->
+<!-- Modal Transfer Antar Rekening / Top Up E-Wallet / Bayar Kartu Kredit -->
 <div class="modal fade" id="transferModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold"><i class="bi bi-arrow-left-right text-accent me-1"></i> Transfer / Bayar Kartu Kredit</h6>
+        <h6 class="modal-title fw-bold"><i class="bi bi-arrow-left-right text-accent me-1"></i> Transfer / Top Up / Bayar CC</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form onsubmit="submitTransfer(event)">
         <div class="modal-body">
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Dari Rekening (Sumber)</label>
+            <label class="form-label small fw-semibold">Dari Rekening / Dompet Sumber</label>
             <select class="form-select" id="tfFromAccount" required></select>
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Ke Rekening / Kartu Kredit Tujuan</label>
+            <label class="form-label small fw-semibold">Ke Rekening / Dompet Digital / Kartu Kredit</label>
             <select class="form-select" id="tfToAccount" onchange="onTransferTargetChange()" required></select>
             <small class="text-muted d-none" id="tfCreditHint" style="font-size:0.72rem;">
               <i class="bi bi-info-circle text-accent"></i> Jika tujuan adalah <b>Kartu Kredit</b>, Anda bisa memasukkan nominal pelunasan penuh, angsuran cicilan 0%, maupun pembayaran minimum.
             </small>
+            <small class="text-muted d-none" id="tfEwalletHint" style="font-size:0.72rem;">
+              <i class="bi bi-phone text-accent"></i> Saldo Dompet Digital tujuan otomatis bertambah sesuai nominal <i>top-up</i>.
+            </small>
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Nominal Transfer / Pembayaran (Rp)</label>
+            <label class="form-label small fw-semibold">Nominal Transfer / Top Up (Rp)</label>
             <div class="input-group input-group-lg">
               <span class="input-group-text fw-bold">Rp</span>
               <input type="text" inputmode="numeric" class="form-control fw-bold" id="tfAmountDisplay" placeholder="0" required oninput="bindCurrencyPair(this, 'tfAmountRaw')">
@@ -672,7 +681,7 @@
           </div>
           <div class="mb-2">
             <label class="form-label small fw-semibold">Catatan (Opsional)</label>
-            <input type="text" class="form-control form-control-sm" id="tfNote" maxlength="150" placeholder="Misal: Bayar cicilan 0% bulan ke-2 / Bayar minimum CC">
+            <input type="text" class="form-control form-control-sm" id="tfNote" maxlength="150" placeholder="Misal: Top up GoPay / Bayar cicilan 0%">
           </div>
         </div>
         <div class="modal-footer">
@@ -683,12 +692,12 @@
   </div>
 </div>
 
-<!-- Modal Tambah Rekening / Investasi / Kartu Kredit -->
+<!-- Modal Tambah Rekening / Dompet Digital / Investasi / Kartu Kredit -->
 <div class="modal fade" id="addAccountModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold">Tambah Rekening / Akun Baru</h6>
+        <h6 class="modal-title fw-bold">Tambah Rekening / Dompet Digital</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form onsubmit="submitAccount(event)">
@@ -697,13 +706,14 @@
             <label class="form-label small fw-semibold">Jenis Akun</label>
             <select class="form-select" id="accType" onchange="toggleCreditLimitField()">
               <option value="Tabungan">Tabungan / Bank / Dompet Tunai</option>
+              <option value="Dompet Digital">Dompet Digital (GoPay / OVO / DANA / ShopeePay)</option>
               <option value="Investasi">Investasi (Reksadana / Saham / Emas)</option>
               <option value="Kartu Kredit">Kartu Kredit</option>
             </select>
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Nama Bank / Rekening / Kartu</label>
-            <input type="text" class="form-control" id="accName" maxlength="60" placeholder="Misal: BCA / Mandiri / Bibit / CC BCA" required>
+            <label class="form-label small fw-semibold" id="lblAccName">Nama Bank / Rekening / Dompet</label>
+            <input type="text" class="form-control" id="accName" maxlength="60" placeholder="Misal: BCA / Mandiri / GoPay / OVO" required>
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold" id="lblAccNumber">Nomor Rekening / ID Akun (Opsional)</label>
@@ -732,7 +742,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="submit" class="btn btn-accent w-100 fw-bold" id="btnSaveAccount">Simpan Rekening</button>
+          <button type="submit" class="btn btn-accent w-100 fw-bold" id="btnSaveAccount">Simpan Akun</button>
         </div>
       </form>
     </div>
@@ -744,7 +754,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold">Atur Rekening & Saldo Awal</h6>
+        <h6 class="modal-title fw-bold">Atur Akun & Saldo Awal</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form onsubmit="submitEditAccount(event)">
@@ -753,7 +763,7 @@
           <div class="fw-bold text-accent mb-3" id="editAccTitle">Tabungan Utama</div>
           <div class="mb-3">
             <label class="form-label small fw-semibold" id="lblEditAccNumber">Nomor Rekening / Kartu (Opsional)</label>
-            <input type="text" inputmode="numeric" class="form-control" id="editAccNumber" maxlength="40" placeholder="Nomor rekening atau 4 digit terakhir kartu">
+            <input type="text" inputmode="numeric" class="form-control" id="editAccNumber" maxlength="40" placeholder="Nomor rekening, HP terdaftar, atau 4 digit terakhir kartu">
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold" id="lblEditAccInitial">Saldo Awal (Rp)</label>
@@ -801,7 +811,7 @@
             <input type="hidden" id="payBillActualRaw">
           </div>
           <div class="mb-2">
-            <label class="form-label small">Bayar Menggunakan Rekening</label>
+            <label class="form-label small">Bayar Menggunakan Rekening / Dompet Digital</label>
             <select class="form-select" id="payBillAccountSelect"></select>
           </div>
           <small class="text-muted">Otomatis dicatat sebagai Pengeluaran atas nama <b id="payBillPayerName"></b>.</small>
@@ -906,7 +916,7 @@
           <div class="row g-2" id="warmThemeGrid"></div>
         </div>
 
-        <!-- Pengaturan Target Anggaran (V5.1) -->
+        <!-- Pengaturan Target Anggaran -->
         <div class="mb-3 pb-3 border-bottom admin-only">
           <div class="d-flex justify-content-between align-items-center">
             <div>
@@ -1164,7 +1174,7 @@
   function copyAccountNumber(noRek, namaRek) {
     if (!noRek) return;
     navigator.clipboard.writeText(String(noRek)).then(() => {
-      alert(`Nomor rekening ${namaRek} (${noRek}) berhasil disalin!`);
+      alert(`Nomor ${namaRek} (${noRek}) berhasil disalin!`);
     });
   }
 
@@ -1313,7 +1323,7 @@
   }
 
   /* ===================================================================== */
-  /* FITUR BUDGETING BERTAHAP + SARAN RATA-RATA BULAN LALU (V5.1)          */
+  /* FITUR BUDGETING BERTAHAP + SARAN RATA-RATA BULAN LALU                 */
   /* ===================================================================== */
   function getPreviousMonthKey() {
     const d = new Date();
@@ -1695,9 +1705,7 @@
     const fullLink = baseUrl + '#' + hashParams.toString();
 
     navigator.clipboard.writeText(fullLink).then(() => {
-      alert(`Link aman untuk HP ${memberName} berhasil disalin!
-
-Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to Home Screen".`);
+      alert(`Link aman untuk HP ${memberName} berhasil disalin!\n\nKirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to Home Screen".`);
     });
   }
 
@@ -1769,7 +1777,7 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
   function openTransferModal() {
     const accs = getVisibleAccounts();
     if (accs.length < 2) {
-      return alert('Tambahkan minimal 2 rekening terlebih dahulu untuk melakukan transfer antar rekening atau pembayaran kartu kredit.');
+      return alert('Tambahkan minimal 2 rekening / dompet digital terlebih dahulu untuk melakukan transfer, top-up, atau pembayaran kartu kredit.');
     }
     populateAccountDropdowns();
     document.getElementById('tfFromAccount').selectedIndex = 0;
@@ -1786,7 +1794,9 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
     const targetName = document.getElementById('tfToAccount').value;
     const targetAcc = state.rekening.find(a => a.NamaRekening === targetName);
     const isCC = targetAcc && targetAcc.Jenis === 'Kartu Kredit';
+    const isEwallet = targetAcc && targetAcc.Jenis === 'Dompet Digital';
     document.getElementById('tfCreditHint').classList.toggle('d-none', !isCC);
+    document.getElementById('tfEwalletHint').classList.toggle('d-none', !isEwallet);
   }
 
   async function submitTransfer(e) {
@@ -1804,7 +1814,9 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
     const adminFee = Number(document.getElementById('tfFeeRaw').value || 0);
     const tglVal = document.getElementById('tfDate').value;
     const noteRaw = document.getElementById('tfNote').value.trim();
-    const finalNote = noteRaw ? `Transfer ke ${toAcc} (${noteRaw})` : `Transfer ke ${toAcc}`;
+    const targetAcc = state.rekening.find(a => a.NamaRekening === toAcc);
+    const prefixVerb = (targetAcc && targetAcc.Jenis === 'Dompet Digital') ? 'Top up' : 'Transfer ke';
+    const finalNote = noteRaw ? `${prefixVerb} ${toAcc} (${noteRaw})` : `${prefixVerb} ${toAcc}`;
 
     btn.disabled = true;
     btn.textContent = 'Memproses...';
@@ -1854,7 +1866,7 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
             Tipe: 'Pengeluaran',
             Kategori: 'Tagihan & Utilitas',
             Nominal: adminFee,
-            Catatan: `Biaya Admin Transfer ke ${toAcc}`,
+            Catatan: `Biaya Admin ${prefixVerb} ${toAcc}`,
             Rekening: fromAcc,
             RekeningTujuan: ''
           });
@@ -1871,24 +1883,26 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
 
   function renderAccounts() {
     const computed = computeAccountBalances();
-    let totalTab = 0, totalInv = 0, totalCC = 0;
+    let totalTab = 0, totalEwallet = 0, totalInv = 0, totalCC = 0;
 
     computed.forEach(a => {
       if (a.Jenis === 'Investasi') totalInv += a.currentBalance;
       else if (a.Jenis === 'Kartu Kredit') totalCC += Math.max(a.currentBalance, 0);
+      else if (a.Jenis === 'Dompet Digital') totalEwallet += a.currentBalance;
       else totalTab += a.currentBalance;
     });
 
     document.getElementById('sumTabungan').textContent = formatRp(totalTab);
+    document.getElementById('sumEwallet').textContent = formatRp(totalEwallet);
     document.getElementById('sumInvestasi').textContent = formatRp(totalInv);
     document.getElementById('sumKredit').textContent = formatRp(totalCC);
 
-    const netWorth = (totalTab + totalInv) - totalCC;
+    const netWorth = (totalTab + totalEwallet + totalInv) - totalCC;
     document.getElementById('totalNetWorthBadge').textContent = 'Total Aset: ' + formatRp(netWorth);
 
     const listEl = document.getElementById('accountList');
     if (!computed.length) {
-      listEl.innerHTML = '<p class="text-muted small text-center my-3">Belum ada rekening terdaftar.</p>';
+      listEl.innerHTML = '<p class="text-muted small text-center my-3">Belum ada rekening atau dompet digital terdaftar.</p>';
       return;
     }
 
@@ -1903,14 +1917,16 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
 
       const isCC = a.Jenis === 'Kartu Kredit';
       const isInv = a.Jenis === 'Investasi';
-      const icon = isCC ? 'bi-credit-card-fill text-danger' : (isInv ? 'bi-graph-up-arrow text-invest' : 'bi-bank2 text-success');
+      const isEwallet = a.Jenis === 'Dompet Digital';
+      const icon = isCC ? 'bi-credit-card-fill text-danger' : (isInv ? 'bi-graph-up-arrow text-invest' : (isEwallet ? 'bi-phone-fill text-info-emphasis' : 'bi-bank2 text-success'));
+      const balColorClass = isCC ? 'text-danger' : (isInv ? 'text-invest' : (isEwallet ? 'text-info-emphasis' : 'text-success'));
       const limit = Number(a.LimitKredit || 0);
       const sisaLimit = isCC && limit > 0 ? ` • Sisa limit ${formatRp(Math.max(limit - a.currentBalance, 0))}` : '';
 
       const noRekBadge = rawNoRek ? `
         <div class="mt-1 d-flex align-items-center gap-1">
           <span class="badge bg-secondary-subtle text-body border font-monospace">${safeNoRekShow}</span>
-          <button class="btn btn-link btn-sm p-0 text-decoration-none text-accent" style="font-size:0.75rem;" data-norek="${safeNoRekRaw}" data-name="${safeName}" onclick="copyAccountNumber(this.dataset.norek, this.dataset.name)" title="Salin Nomor Rekening">
+          <button class="btn btn-link btn-sm p-0 text-decoration-none text-accent" style="font-size:0.75rem;" data-norek="${safeNoRekRaw}" data-name="${safeName}" onclick="copyAccountNumber(this.dataset.norek, this.dataset.name)" title="Salin Nomor">
             <i class="bi bi-copy"></i> Salin
           </button>
         </div>
@@ -1928,7 +1944,7 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
               </div>
             </div>
             <div class="text-end">
-              <div class="fw-bold ${isCC ? 'text-danger' : (isInv ? 'text-invest' : 'text-success')}">
+              <div class="fw-bold ${balColorClass}">
                 ${formatRp(a.currentBalance)}
               </div>
               <small class="text-muted" style="font-size:0.7rem;">Awal: ${formatRp(a.SaldoAwal)}</small>
@@ -1948,9 +1964,14 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
   }
 
   function toggleCreditLimitField() {
-    const isCC = document.getElementById('accType').value === 'Kartu Kredit';
+    const accType = document.getElementById('accType').value;
+    const isCC = accType === 'Kartu Kredit';
+    const isEwallet = accType === 'Dompet Digital';
     document.getElementById('accCreditLimitWrap').classList.toggle('d-none', !isCC);
-    document.getElementById('lblAccNumber').textContent = isCC ? 'Nomor / 4 Digit Terakhir Kartu (Opsional)' : 'Nomor Rekening / ID Akun (Opsional)';
+    document.getElementById('lblAccNumber').textContent = isCC
+      ? 'Nomor / 4 Digit Terakhir Kartu (Opsional)'
+      : (isEwallet ? 'Nomor HP Terdaftar / ID E-Wallet (Opsional)' : 'Nomor Rekening / ID Akun (Opsional)');
+    document.getElementById('accNumber').placeholder = isEwallet ? 'Misal: 081234567890' : 'Misal: 7380123456';
     document.getElementById('lblAccInitialBalance').textContent = isCC ? 'Tagihan Terpakai Saat Ini (Rp)' : 'Saldo Awal Saat Ini (Rp)';
   }
 
@@ -2017,9 +2038,12 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
     if (!acc) return;
 
     const isCC = acc.Jenis === 'Kartu Kredit';
+    const isEwallet = acc.Jenis === 'Dompet Digital';
     document.getElementById('editAccId').value = acc.ID;
     document.getElementById('editAccTitle').textContent = `${acc.NamaRekening} (${acc.Jenis})`;
-    document.getElementById('lblEditAccNumber').textContent = isCC ? 'Nomor / 4 Digit Terakhir Kartu (Opsional)' : 'Nomor Rekening / ID Akun (Opsional)';
+    document.getElementById('lblEditAccNumber').textContent = isCC
+      ? 'Nomor / 4 Digit Terakhir Kartu (Opsional)'
+      : (isEwallet ? 'Nomor HP Terdaftar / ID E-Wallet (Opsional)' : 'Nomor Rekening / ID Akun (Opsional)');
     document.getElementById('editAccNumber').value = acc.NomorRekening || '';
     document.getElementById('lblEditAccInitial').textContent = isCC ? 'Tagihan Awal Terpakai (Rp)' : 'Saldo Awal (Rp)';
     setCurrencyPair('editAccInitialDisplay', 'editAccInitialRaw', Number(acc.SaldoAwal || 0), false);
@@ -2076,7 +2100,7 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
   }
 
   async function removeAccount(id, nama) {
-    if (!confirm(`Hapus rekening "${nama}"? Riwayat transaksinya tetap aman.`)) return;
+    if (!confirm(`Hapus akun "${nama}"? Riwayat transaksinya tetap aman.`)) return;
     const profile = getActiveProfile();
 
     if (API_URL) {
@@ -2660,10 +2684,7 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
 
     if (possibleDup) {
       const ok = confirm(
-        `Peringatan Duplikasi:
-Sudah ada catatan serupa pada ${tglVal} oleh ${possibleDup.Anggota} sebesar Rp ${rawNominal.toLocaleString('id-ID')} (${katVal}).
-
-Tetap simpan sebagai transaksi baru?`
+        `Peringatan Duplikasi:\nSudah ada catatan serupa pada ${tglVal} oleh ${possibleDup.Anggota} sebesar Rp ${rawNominal.toLocaleString('id-ID')} (${katVal}).\n\nTetap simpan sebagai transaksi baru?`
       );
       if (!ok) return;
     }
