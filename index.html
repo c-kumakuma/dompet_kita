@@ -9,8 +9,10 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --app-accent: #0d6efd;
-      --app-accent-soft: rgba(13, 110, 253, 0.12);
+      --app-accent: #c84b31;
+      --app-accent-end: #ec7753;
+      --app-accent-soft: rgba(200, 75, 49, 0.12);
+      --app-gradient: linear-gradient(135deg, #c84b31 0%, #ec7753 100%);
     }
     body {
       padding-bottom: 88px;
@@ -23,10 +25,18 @@
       margin: 0 auto;
     }
     .text-accent { color: var(--app-accent) !important; }
-    .bg-accent { background-color: var(--app-accent) !important; }
+    .bg-accent-grad {
+      background: var(--app-gradient) !important;
+      color: #fff !important;
+    }
     .btn-accent {
-      background-color: var(--app-accent) !important;
-      border-color: var(--app-accent) !important;
+      background: var(--app-gradient) !important;
+      border: none !important;
+      color: #fff !important;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+    }
+    .btn-accent:hover {
+      opacity: 0.94;
       color: #fff !important;
     }
     .btn-outline-accent {
@@ -35,7 +45,8 @@
     }
     .btn-check:checked + .btn-outline-accent,
     .btn-outline-accent:hover {
-      background-color: var(--app-accent) !important;
+      background: var(--app-gradient) !important;
+      border-color: transparent !important;
       color: #fff !important;
     }
 
@@ -67,9 +78,9 @@
       display: block;
     }
     .card-stat {
-      border-radius: 16px;
+      border-radius: 18px;
       border: none;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+      box-shadow: 0 3px 12px rgba(0,0,0,0.05);
     }
     .cat-grid {
       display: grid;
@@ -119,17 +130,20 @@
       background-color: var(--app-accent-soft);
       color: var(--app-accent);
     }
-    .theme-swatch {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
+    .theme-card-opt {
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 10px 12px;
+      color: #fff;
       cursor: pointer;
-      border: 3px solid transparent;
-      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
     }
-    .theme-swatch.selected {
+    .theme-card-opt.selected {
       border-color: var(--bs-body-color);
-      transform: scale(1.1);
+      transform: scale(1.03);
     }
     .quick-tag {
       font-size: 0.75rem;
@@ -164,7 +178,7 @@
     <div>
       <div class="d-flex align-items-center gap-2">
         <h5 class="mb-0 fw-bold"><i class="bi bi-wallet2 text-accent me-1"></i> Dompet Keluarga</h5>
-        <span class="badge rounded-pill d-inline-flex align-items-center gap-1" id="headerUserBadge" style="background-color: #0d6efd;">
+        <span class="badge rounded-pill d-inline-flex align-items-center gap-1" id="headerUserBadge" style="background-color: #c84b31;">
           <i class="bi bi-person-workspace" id="headerUserAvatar"></i>
           <span id="headerUserName">Bapak</span>
         </span>
@@ -172,7 +186,6 @@
       <small class="text-muted" id="currentMonthLabel">Periode Bulan Ini</small>
     </div>
     <div class="d-flex gap-1">
-      <!-- Toggle Sembunyikan Nominal (Mode Privasi) -->
       <button class="btn btn-sm btn-outline-secondary rounded-circle" id="btnPrivacy" onclick="togglePrivacy()" title="Sembunyikan/Tampilkan Nominal">
         <i class="bi bi-eye" id="privacyIcon"></i>
       </button>
@@ -236,10 +249,10 @@
       <div class="btn-group w-100" role="group" id="dynamicMemberFilters"></div>
     </div>
 
-    <!-- Kartu Arus Kas Bulan Ini -->
-    <div class="card card-stat bg-accent text-white p-3 mb-3">
+    <!-- Kartu Arus Kas Bulan Ini (Warm Gradient) -->
+    <div class="card card-stat bg-accent-grad p-3 mb-3">
       <div class="d-flex justify-content-between align-items-center">
-        <small class="opacity-75" id="saldoTitle">Surplus / Sisa Arus Kas Bulan Ini</small>
+        <small class="opacity-75" id="saldoTitle">Sisa Arus Kas Bulan Ini</small>
         <span class="badge bg-white bg-opacity-25 small" id="totalNetWorthBadge" onclick="switchTab('rekening')" style="cursor:pointer;">
           Total Aset: Rp 0
         </span>
@@ -336,7 +349,7 @@
           <label class="form-label small fw-semibold">Nominal (Rp)</label>
           <div class="input-group input-group-lg">
             <span class="input-group-text fw-bold">Rp</span>
-            <input type="text" inputmode="numeric" class="form-control fw-bold fs-4" id="inputNominalDisplay" placeholder="0" required oninput="formatNominalInput(this)">
+            <input type="text" inputmode="numeric" class="form-control fw-bold fs-4" id="inputNominalDisplay" placeholder="0" required oninput="bindCurrencyPair(this, 'inputNominalRaw')">
           </div>
           <input type="hidden" id="inputNominalRaw">
         </div>
@@ -369,7 +382,7 @@
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Makan siang')">+ Makan siang</span>
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Belanja dapur')">+ Belanja dapur</span>
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Bensin')">+ Bensin</span>
-          <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Uang saku')">+ Uang saku</span>
+          <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Cicilan 0%')">+ Cicilan 0%</span>
           <span class="badge bg-secondary-subtle text-secondary border quick-tag" onclick="appendQuickNote('Tabungan rutin')">+ Tabungan rutin</span>
         </div>
 
@@ -381,14 +394,19 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- TAB 3: REKENING, INVESTASI & KARTU KREDIT (MULTI-AKUN + SALDO AWAL)   -->
+  <!-- TAB 3: REKENING, INVESTASI, KARTU KREDIT & TRANSFER ANTAR AKUN        -->
   <!-- ===================================================================== -->
   <div id="tab-rekening" class="tab-content-panel d-none">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h6 class="fw-bold mb-0">Rekening & Portofolio</h6>
-      <button class="btn btn-sm btn-accent" data-bs-toggle="modal" data-bs-target="#addAccountModal">
-        <i class="bi bi-plus-lg"></i> Tambah Akun
-      </button>
+      <div class="d-flex gap-1">
+        <button class="btn btn-sm btn-outline-accent fw-semibold" onclick="openTransferModal()">
+          <i class="bi bi-arrow-left-right"></i> Transfer
+        </button>
+        <button class="btn btn-sm btn-accent fw-semibold" data-bs-toggle="modal" data-bs-target="#addAccountModal">
+          <i class="bi bi-plus-lg"></i> Akun
+        </button>
+      </div>
     </div>
 
     <!-- Ringkasan Aset & Kewajiban -->
@@ -433,7 +451,6 @@
   <!-- TAB 5: REKAP & RIWAYAT LENGKAP                                        -->
   <!-- ===================================================================== -->
   <div id="tab-riwayat" class="tab-content-panel d-none">
-    <!-- Sub-toggle Riwayat vs Rekap Tahunan -->
     <div class="btn-group w-100 mb-3" role="group">
       <input type="radio" class="btn-check" name="subHistoryView" id="sub-trx" checked onchange="toggleSubHistory('trx')">
       <label class="btn btn-outline-accent btn-sm fw-semibold" for="sub-trx">Riwayat Transaksi</label>
@@ -441,7 +458,6 @@
       <label class="btn btn-outline-accent btn-sm fw-semibold" for="sub-recap">Rekap Tahunan</label>
     </div>
 
-    <!-- Panel Riwayat Transaksi -->
     <div id="panelSubTrx" class="card card-stat p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h6 class="fw-bold mb-0">Semua Transaksi</h6>
@@ -450,7 +466,6 @@
       <div id="fullHistoryList" class="list-group list-group-flush"></div>
     </div>
 
-    <!-- Panel Rekap Tahunan -->
     <div id="panelSubRecap" class="d-none">
       <div class="card card-stat p-3 mb-3">
         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -502,7 +517,7 @@
   </div>
 </div>
 
-<!-- Bottom Navigation (5 Tab Bersih & Rapi) -->
+<!-- Bottom Navigation -->
 <div class="bottom-nav">
   <div class="d-flex justify-content-around text-center">
     <button class="nav-btn active" id="nav-dashboard" onclick="switchTab('dashboard')">
@@ -537,6 +552,74 @@
   </div>
 </div>
 
+<!-- Modal Transfer Antar Rekening & Bayar Kartu Kredit (Lunas / Cicilan 0% / Minimum) -->
+<div class="modal fade" id="transferModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="bi bi-arrow-left-right text-accent me-1"></i> Transfer Antar Rekening / Bayar CC</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form onsubmit="submitTransfer(event)">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Dari Rekening (Asal)</label>
+            <select class="form-select" id="trfFromSelect" required onchange="onTransferTargetChange()"></select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Ke Rekening (Tujuan / Kartu Kredit)</label>
+            <select class="form-select" id="trfToSelect" required onchange="onTransferTargetChange()"></select>
+          </div>
+
+          <!-- Helper khusus jika tujuan adalah Kartu Kredit -->
+          <div id="ccTransferHelper" class="alert alert-warning py-2 px-3 small d-none mb-3">
+            <div class="fw-semibold mb-1"><i class="bi bi-credit-card-2-back"></i> Pembayaran Kartu Kredit</div>
+            <div id="ccOutstandingInfo" class="mb-2">Total tagihan berjalan: Rp 0</div>
+            <div class="d-flex flex-wrap gap-1">
+              <button type="button" class="btn btn-xs btn-outline-dark py-0 px-2" style="font-size:0.72rem;" onclick="fillCcFullAmount()">Bayar Penuh</button>
+              <button type="button" class="btn btn-xs btn-outline-dark py-0 px-2" style="font-size:0.72rem;" onclick="setTransferNotePreset('Angsuran Cicilan 0%')">Cicilan 0%</button>
+              <button type="button" class="btn btn-xs btn-outline-dark py-0 px-2" style="font-size:0.72rem;" onclick="setTransferNotePreset('Pembayaran Minimum CC')">Bayar Minimum</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Nominal Transfer / Pembayaran (Rp)</label>
+            <div class="input-group input-group-lg">
+              <span class="input-group-text fw-bold">Rp</span>
+              <input type="text" inputmode="numeric" class="form-control fw-bold" id="trfNominalDisplay" placeholder="0" required oninput="bindCurrencyPair(this, 'trfNominalRaw')">
+            </div>
+            <input type="hidden" id="trfNominalRaw" value="0">
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Biaya Admin (Opsional)</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">Rp</span>
+                <input type="text" inputmode="numeric" class="form-control fw-bold" id="trfAdminDisplay" placeholder="0" oninput="bindCurrencyPair(this, 'trfAdminRaw')">
+              </div>
+              <input type="hidden" id="trfAdminRaw" value="0">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Tanggal</label>
+              <input type="date" class="form-control form-control-sm" id="trfDate" required>
+            </div>
+          </div>
+
+          <div class="mb-1">
+            <label class="form-label small fw-semibold">Catatan</label>
+            <input type="text" class="form-control form-control-sm" id="trfNote" maxlength="180" placeholder="Misal: Bayar tagihan CC / Cicilan 0% ke-2 / Nabung">
+          </div>
+          <small class="text-muted" style="font-size:0.71rem;">Transfer memindahkan saldo antar akun tanpa menggandakan statistik Pemasukan/Pengeluaran bulanan.</small>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-accent w-100 fw-bold" id="btnSaveTransfer">Proses Transfer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <!-- Modal Tambah Rekening / Investasi / Kartu Kredit -->
 <div class="modal fade" id="addAccountModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
@@ -556,8 +639,12 @@
             </select>
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Nama Rekening / Kartu</label>
+            <label class="form-label small fw-semibold">Nama Bank / Rekening / Kartu</label>
             <input type="text" class="form-control" id="accName" maxlength="60" placeholder="Misal: BCA Bapak / Bibit / CC Mandiri" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" id="lblAccNumber">Nomor Rekening / Kartu (Opsional)</label>
+            <input type="text" inputmode="numeric" class="form-control" id="accNumber" maxlength="40" placeholder="Misal: 7380123456">
           </div>
           <div class="mb-3 admin-only">
             <label class="form-label small fw-semibold">Kepemilikan</label>
@@ -565,12 +652,20 @@
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold" id="lblAccInitialBalance">Saldo Awal Saat Ini (Rp)</label>
-            <input type="number" class="form-control fw-bold" id="accInitialBalance" value="0" min="0" required>
+            <div class="input-group">
+              <span class="input-group-text fw-bold">Rp</span>
+              <input type="text" inputmode="numeric" class="form-control fw-bold" id="accInitialBalanceDisplay" placeholder="0" required oninput="bindCurrencyPair(this, 'accInitialBalanceRaw')">
+            </div>
+            <input type="hidden" id="accInitialBalanceRaw" value="0">
             <small class="text-muted" style="font-size:0.72rem;" id="hintAccInitialBalance">Saldo pembuka tidak akan dihitung sebagai pemasukan baru bulan ini.</small>
           </div>
-          <div class="mb-3 d-none" id="accCreditLimitWrap">
+          <div class="mb-2 d-none" id="accCreditLimitWrap">
             <label class="form-label small fw-semibold">Limit Kartu Kredit (Rp)</label>
-            <input type="number" class="form-control" id="accCreditLimit" value="0" min="0">
+            <div class="input-group">
+              <span class="input-group-text fw-bold">Rp</span>
+              <input type="text" inputmode="numeric" class="form-control fw-bold" id="accCreditLimitDisplay" placeholder="0" oninput="bindCurrencyPair(this, 'accCreditLimitRaw')">
+            </div>
+            <input type="hidden" id="accCreditLimitRaw" value="0">
           </div>
         </div>
         <div class="modal-footer">
@@ -581,25 +676,37 @@
   </div>
 </div>
 
-<!-- Modal Edit Saldo Awal Rekening -->
+<!-- Modal Edit Nomor Rekening & Saldo Awal -->
 <div class="modal fade" id="editAccountModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold">Atur Saldo Awal Rekening</h6>
+        <h6 class="modal-title fw-bold">Atur Rekening & Saldo Awal</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form onsubmit="submitEditAccount(event)">
         <div class="modal-body">
           <input type="hidden" id="editAccId">
-          <div class="fw-bold text-accent mb-2" id="editAccTitle">Tabungan Utama</div>
+          <div class="fw-bold text-accent mb-3" id="editAccTitle">Tabungan Utama</div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" id="lblEditAccNumber">Nomor Rekening / Kartu (Opsional)</label>
+            <input type="text" inputmode="numeric" class="form-control" id="editAccNumber" maxlength="40" placeholder="Nomor rekening atau 4 digit terakhir kartu">
+          </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold" id="lblEditAccInitial">Saldo Awal (Rp)</label>
-            <input type="number" class="form-control form-control-lg fw-bold" id="editAccInitial" min="0" required>
+            <div class="input-group input-group-lg">
+              <span class="input-group-text fw-bold">Rp</span>
+              <input type="text" inputmode="numeric" class="form-control fw-bold" id="editAccInitialDisplay" required oninput="bindCurrencyPair(this, 'editAccInitialRaw')">
+            </div>
+            <input type="hidden" id="editAccInitialRaw" value="0">
           </div>
           <div class="mb-2 d-none" id="editAccLimitWrap">
             <label class="form-label small fw-semibold">Limit Kartu Kredit (Rp)</label>
-            <input type="number" class="form-control" id="editAccLimit" min="0">
+            <div class="input-group">
+              <span class="input-group-text fw-bold">Rp</span>
+              <input type="text" inputmode="numeric" class="form-control fw-bold" id="editAccLimitDisplay" oninput="bindCurrencyPair(this, 'editAccLimitRaw')">
+            </div>
+            <input type="hidden" id="editAccLimitRaw" value="0">
           </div>
         </div>
         <div class="modal-footer">
@@ -624,7 +731,11 @@
           <div class="mb-2 fw-bold text-accent" id="payBillTitle">Listrik PLN</div>
           <div class="mb-3">
             <label class="form-label small">Nominal Aktual Bulan Ini (Rp)</label>
-            <input type="number" class="form-control form-control-lg fw-bold" id="payBillActualAmount" required min="1">
+            <div class="input-group input-group-lg">
+              <span class="input-group-text fw-bold">Rp</span>
+              <input type="text" inputmode="numeric" class="form-control fw-bold" id="payBillActualDisplay" required oninput="bindCurrencyPair(this, 'payBillActualRaw')">
+            </div>
+            <input type="hidden" id="payBillActualRaw">
           </div>
           <div class="mb-2">
             <label class="form-label small">Bayar Menggunakan Rekening</label>
@@ -656,7 +767,11 @@
           </div>
           <div class="mb-3">
             <label class="form-label small">Estimasi Nominal (Rp)</label>
-            <input type="number" class="form-control" id="billAmount" placeholder="350000" required min="1">
+            <div class="input-group">
+              <span class="input-group-text fw-bold">Rp</span>
+              <input type="text" inputmode="numeric" class="form-control fw-bold" id="billAmountDisplay" placeholder="350.000" required oninput="bindCurrencyPair(this, 'billAmountRaw')">
+            </div>
+            <input type="hidden" id="billAmountRaw">
           </div>
           <div class="mb-3">
             <label class="form-label small">Tanggal Jatuh Tempo (1 - 31)</label>
@@ -694,7 +809,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold">Warna Lencana Nama</label>
-            <input type="color" class="form-control form-control-color" id="editMemberColor" value="#0d6efd">
+            <input type="color" class="form-control form-control-color" id="editMemberColor" value="#c84b31">
           </div>
           <div class="mb-2 admin-only">
             <label class="form-label small fw-semibold">Mode Tampilan Usia</label>
@@ -713,25 +828,19 @@
   </div>
 </div>
 
-<!-- Modal Pengaturan, Warna Aplikasi & Keamanan -->
+<!-- Modal Pengaturan, Tema Gradasi Hangat & Keamanan -->
 <div class="modal fade" id="settingsModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold">Pengaturan, Tampilan & Keamanan</h6>
+        <h6 class="modal-title fw-bold">Pengaturan, Tema & Keamanan</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <!-- Warna Tema Aplikasi -->
+        <!-- 5 Pilihan Tema Gradasi Hangat (Warm Gradients) -->
         <div class="mb-3 pb-3 border-bottom">
-          <label class="form-label small fw-semibold d-block mb-2">Warna Utama Aplikasi</label>
-          <div class="d-flex gap-3 align-items-center" id="accentColorSwatches">
-            <span class="theme-swatch" data-color="#0d6efd" style="background:#0d6efd;" onclick="setAppAccent('#0d6efd')" title="Biru Klasik"></span>
-            <span class="theme-swatch" data-color="#198754" style="background:#198754;" onclick="setAppAccent('#198754')" title="Hijau Zamrud"></span>
-            <span class="theme-swatch" data-color="#6f42c1" style="background:#6f42c1;" onclick="setAppAccent('#6f42c1')" title="Ungu Royal"></span>
-            <span class="theme-swatch" data-color="#e8590c" style="background:#e8590c;" onclick="setAppAccent('#e8590c')" title="Oranye Hangat"></span>
-            <span class="theme-swatch" data-color="#d63384" style="background:#d63384;" onclick="setAppAccent('#d63384')" title="Merah Mawar"></span>
-          </div>
+          <label class="form-label small fw-semibold d-block mb-2">Tema Gradasi Hangat Aplikasi</label>
+          <div class="row g-2" id="warmThemeGrid"></div>
         </div>
 
         <!-- Profil Aktif Perangkat -->
@@ -802,10 +911,18 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+  const WARM_THEMES = [
+    { id: 'terracotta', name: 'Senja Terakota', start: '#c84b31', end: '#ec7753' },
+    { id: 'espresso',   name: 'Kopi Karamel',   start: '#6f4518', end: '#b07d4f' },
+    { id: 'olive',      name: 'Zaitun & Sage',  start: '#386641', end: '#6a994e' },
+    { id: 'rosewood',   name: 'Mawar & Persik', start: '#a4385c', end: '#df7a82' },
+    { id: 'teal',       name: 'Samudra Senja',  start: '#1d5c75', end: '#4ea8de' }
+  ];
+
   let API_URL = localStorage.getItem('fk_api_url') || '';
   let FAMILY_TOKEN = localStorage.getItem('fk_family_token') || '';
   let CURRENT_USER_NAME = localStorage.getItem('fk_user_name') || '';
-  let APP_ACCENT = localStorage.getItem('fk_app_accent') || '#0d6efd';
+  let ACTIVE_THEME_ID = localStorage.getItem('fk_warm_theme') || 'terracotta';
   let HIDE_AMOUNTS = localStorage.getItem('fk_hide_amounts') === 'true';
   let isSyncing = false;
 
@@ -818,9 +935,9 @@
   let state = {
     hasGemini: false,
     anggota: [
-      { ID: 'USR-1', Nama: 'Bapak', ModeUsia: 'Dewasa', Peran: 'Admin', Warna: '#0d6efd', Status: 'Aktif', Avatar: 'bi-person-workspace' },
-      { ID: 'USR-2', Nama: 'Ibu', ModeUsia: 'Dewasa', Peran: 'Admin', Warna: '#d63384', Status: 'Aktif', Avatar: 'bi-person-heart' },
-      { ID: 'USR-3', Nama: 'Anak', ModeUsia: 'Anak', Peran: 'Anggota', Warna: '#fd7e14', Status: 'Aktif', Avatar: 'bi-emoji-smile-fill' }
+      { ID: 'USR-1', Nama: 'Bapak', ModeUsia: 'Dewasa', Peran: 'Admin', Warna: '#c84b31', Status: 'Aktif', Avatar: 'bi-person-workspace' },
+      { ID: 'USR-2', Nama: 'Ibu', ModeUsia: 'Dewasa', Peran: 'Admin', Warna: '#a4385c', Status: 'Aktif', Avatar: 'bi-person-heart' },
+      { ID: 'USR-3', Nama: 'Anak', ModeUsia: 'Anak', Peran: 'Anggota', Warna: '#e8590c', Status: 'Aktif', Avatar: 'bi-emoji-smile-fill' }
     ],
     kategori: [
       { ID: 'CAT-1', Tipe: 'Pengeluaran', NamaDewasa: 'Makan & Minum', NamaAnak: 'Jajan & Makan', Ikon: 'bi-cup-hot-fill', UntukAnak: 'Ya' },
@@ -842,9 +959,9 @@
       { ID: 'CAT-17', Tipe: 'Investasi', NamaDewasa: 'Tabungan Masa Depan', NamaAnak: 'Celengan / Tabungan', Ikon: 'bi-safe2-fill', UntukAnak: 'Ya' }
     ],
     rekening: JSON.parse(localStorage.getItem('fk_demo_acc')) || [
-      { ID: 'ACC-1', NamaRekening: 'Dompet Tunai', Jenis: 'Tabungan', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif' },
-      { ID: 'ACC-2', NamaRekening: 'Tabungan Utama', Jenis: 'Tabungan', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif' },
-      { ID: 'ACC-3', NamaRekening: 'Portofolio Investasi', Jenis: 'Investasi', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif' }
+      { ID: 'ACC-1', NamaRekening: 'Dompet Tunai', Jenis: 'Tabungan', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif', NomorRekening: '' },
+      { ID: 'ACC-2', NamaRekening: 'Tabungan Utama', Jenis: 'Tabungan', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif', NomorRekening: '' },
+      { ID: 'ACC-3', NamaRekening: 'Portofolio Investasi', Jenis: 'Investasi', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif', NomorRekening: '' }
     ],
     transaksi: JSON.parse(localStorage.getItem('fk_demo_trx')) || [],
     tagihan: JSON.parse(localStorage.getItem('fk_demo_bill')) || []
@@ -852,6 +969,24 @@
 
   let expenseChartInstance = null;
   let annualChartInstance = null;
+
+  // ============================================================================
+  // HELPER PEMISAH RIBUAN OTOMATIS (UNIVERSAL UNTUK SEMUA INPUT NOMINAL)
+  // ============================================================================
+  function bindCurrencyPair(displayEl, hiddenId) {
+    const raw = String(displayEl.value || '').replace(/\D/g, '');
+    const hiddenEl = document.getElementById(hiddenId);
+    if (hiddenEl) hiddenEl.value = raw;
+    displayEl.value = raw ? Number(raw).toLocaleString('id-ID') : '';
+  }
+
+  function setCurrencyPair(displayId, hiddenId, numericVal, allowEmptyZero = false) {
+    const num = Math.round(Number(numericVal) || 0);
+    const displayEl = document.getElementById(displayId);
+    const hiddenEl = document.getElementById(hiddenId);
+    if (hiddenEl) hiddenEl.value = (num === 0 && allowEmptyZero) ? '' : String(num);
+    if (displayEl) displayEl.value = (num === 0 && allowEmptyZero) ? '' : num.toLocaleString('id-ID');
+  }
 
   // ============================================================================
   // SANITASI XSS & KEAMANAN INPUT
@@ -867,7 +1002,7 @@
 
   function sanitizeColor(color) {
     const val = String(color || '').trim();
-    return /^#[0-9a-fA-F]{6}$/.test(val) ? val : '#0d6efd';
+    return /^#[0-9a-fA-F]{6}$/.test(val) ? val : '#c84b31';
   }
 
   function sanitizeIcon(icon, fallback = 'bi-person-circle') {
@@ -883,17 +1018,35 @@
   }
 
   // ============================================================================
-  // WARNA APLIKASI & MODE PRIVASI (SEMBUNYIKAN NOMINAL)
+  // WARNA TEMA GRADASI HANGAT & MODE PRIVASI
   // ============================================================================
-  function setAppAccent(hex) {
-    APP_ACCENT = sanitizeColor(hex);
-    localStorage.setItem('fk_app_accent', APP_ACCENT);
-    document.documentElement.style.setProperty('--app-accent', APP_ACCENT);
-    document.documentElement.style.setProperty('--app-accent-soft', APP_ACCENT + '1f');
+  function setWarmTheme(themeId) {
+    const theme = WARM_THEMES.find(t => t.id === themeId) || WARM_THEMES[0];
+    ACTIVE_THEME_ID = theme.id;
+    localStorage.setItem('fk_warm_theme', theme.id);
 
-    document.querySelectorAll('.theme-swatch').forEach(el => {
-      el.classList.toggle('selected', el.dataset.color === APP_ACCENT);
-    });
+    document.documentElement.style.setProperty('--app-accent', theme.start);
+    document.documentElement.style.setProperty('--app-accent-end', theme.end);
+    document.documentElement.style.setProperty('--app-accent-soft', theme.start + '1f');
+    document.documentElement.style.setProperty('--app-gradient', `linear-gradient(135deg, ${theme.start} 0%, ${theme.end} 100%)`);
+
+    renderWarmThemeOptions();
+    if (state.transaksi.length || expenseChartInstance) renderDashboard();
+  }
+
+  function renderWarmThemeOptions() {
+    const grid = document.getElementById('warmThemeGrid');
+    if (!grid) return;
+    grid.innerHTML = WARM_THEMES.map(t => `
+      <div class="col-6">
+        <div class="theme-card-opt d-flex justify-content-between align-items-center ${t.id === ACTIVE_THEME_ID ? 'selected' : ''}"
+             style="background: linear-gradient(135deg, ${t.start} 0%, ${t.end} 100%);"
+             onclick="setWarmTheme('${t.id}')">
+          <span>${t.name}</span>
+          ${t.id === ACTIVE_THEME_ID ? '<i class="bi bi-check-circle-fill"></i>' : ''}
+        </div>
+      </div>
+    `).join('');
   }
 
   function togglePrivacy() {
@@ -913,15 +1066,29 @@
     return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
   }
 
+  function formatAccountNumberDisplay(noRek) {
+    const clean = String(noRek || '').trim();
+    if (!clean) return '';
+    if (HIDE_AMOUNTS) return '•••• ' + clean.slice(-4);
+    return clean;
+  }
+
+  function copyAccountNumber(noRek, namaRek) {
+    if (!noRek) return;
+    navigator.clipboard.writeText(String(noRek)).then(() => {
+      alert(`Nomor rekening ${namaRek} (${noRek}) berhasil disalin!`);
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
-    setAppAccent(APP_ACCENT);
+    setWarmTheme(ACTIVE_THEME_ID);
     updatePrivacyIcon();
 
-    document.getElementById('inputTanggal').valueAsDate = new Date();
-    const now = new Date();
-    document.getElementById('currentMonthLabel').textContent = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const today = new Date();
+    document.getElementById('inputTanggal').valueAsDate = today;
+    document.getElementById('trfDate').valueAsDate = today;
+    document.getElementById('currentMonthLabel').textContent = today.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
 
-    // Baca parameter link undangan dari URL Hash (#api=...&token=...&user=...)
     const rawHash = window.location.hash ? window.location.hash.substring(1) : '';
     const hashParams = new URLSearchParams(rawHash);
     const queryParams = new URLSearchParams(window.location.search);
@@ -983,7 +1150,7 @@
   }
 
   // ============================================================================
-  // ADAPTIVE UI ENGINE (DEWASA vs ANAK vs LANSIA + AVATAR)
+  // ADAPTIVE UI ENGINE
   // ============================================================================
   function applyAdaptiveUI() {
     const profile = getActiveProfile();
@@ -1226,7 +1393,7 @@
   }
 
   // ============================================================================
-  // MULTI-REKENING (TABUNGAN, INVESTASI, KARTU KREDIT) & SALDO AWAL
+  // MULTI-REKENING (TABUNGAN, INVESTASI, KARTU KREDIT) + TRANSFER ANTAR AKUN
   // ============================================================================
   function getVisibleAccounts() {
     const profile = getActiveProfile();
@@ -1238,18 +1405,30 @@
     const visibleAccs = getVisibleAccounts();
     return visibleAccs.map(acc => {
       const initBal = Number(acc.SaldoAwal || 0);
+      const targetName = String(acc.NamaRekening).toLowerCase();
       let delta = 0;
 
       state.transaksi.forEach(t => {
-        const rekName = t.Rekening || 'Dompet Tunai';
-        if (rekName.toLowerCase() === String(acc.NamaRekening).toLowerCase()) {
-          const nom = Number(t.Nominal || 0);
+        const nom = Number(t.Nominal || 0);
+        const asal = String(t.Rekening || 'Dompet Tunai').toLowerCase();
+        const tujuan = String(t.RekeningTujuan || '').toLowerCase();
+
+        if (t.Tipe === 'Transfer') {
+          // Akun sebagai PENGIRIM transfer
+          if (asal === targetName) {
+            if (acc.Jenis === 'Kartu Kredit') delta += nom; // cash advance dari CC menambah tagihan
+            else delta -= nom; // saldo bank/tunai berkurang
+          }
+          // Akun sebagai PENERIMA transfer
+          if (tujuan === targetName) {
+            if (acc.Jenis === 'Kartu Kredit') delta -= nom; // pembayaran tagihan / cicilan 0% / minimum mengurangi utang CC
+            else delta += nom; // saldo bank/investasi bertambah
+          }
+        } else if (asal === targetName) {
           if (acc.Jenis === 'Kartu Kredit') {
-            // Pada kartu kredit: Pengeluaran menambah tagihan terpakai, Pemasukan/bayar tagihan menguranginya
-            if (t.Tipe === 'Pengeluaran') delta += nom;
-            else if (t.Tipe === 'Pemasukan') delta -= nom;
+            if (t.Tipe === 'Pengeluaran') delta += nom; // gesek belanja atau cicilan 0% memotong limit & menambah kewajiban
+            else if (t.Tipe === 'Pemasukan') delta -= nom; // cashback / refund mengurangi tagihan CC
           } else {
-            // Pada Tabungan / Investasi: Pemasukan & setoran Investasi menambah saldo, Pengeluaran mengurangi
             if (t.Tipe === 'Pemasukan' || t.Tipe === 'Investasi') delta += nom;
             else delta -= nom;
           }
@@ -1266,12 +1445,142 @@
   function populateAccountDropdowns() {
     const accs = getVisibleAccounts();
     const optionsHtml = accs.length
-      ? accs.map(a => `<option value="${escapeHtml(a.NamaRekening)}">${escapeHtml(a.NamaRekening)} (${escapeHtml(a.Jenis)})</option>`).join('')
+      ? accs.map(a => {
+          const noRekMasked = a.NomorRekening ? ` • ${String(a.NomorRekening).slice(-4)}` : '';
+          return `<option value="${escapeHtml(a.NamaRekening)}">${escapeHtml(a.NamaRekening)} (${escapeHtml(a.Jenis)}${escapeHtml(noRekMasked)})</option>`;
+        }).join('')
       : '<option value="Dompet Tunai">Dompet Tunai</option>';
 
     document.getElementById('inputRekening').innerHTML = optionsHtml;
     const payBillSelect = document.getElementById('payBillAccountSelect');
     if (payBillSelect) payBillSelect.innerHTML = optionsHtml;
+
+    const trfFrom = document.getElementById('trfFromSelect');
+    const trfTo = document.getElementById('trfToSelect');
+    if (trfFrom && trfTo) {
+      trfFrom.innerHTML = optionsHtml;
+      trfTo.innerHTML = optionsHtml;
+      if (accs.length > 1) trfTo.selectedIndex = 1;
+    }
+  }
+
+  function openTransferModal() {
+    const accs = getVisibleAccounts();
+    if (accs.length < 2) {
+      return alert('Anda membutuhkan minimal 2 rekening (misal Tabungan Utama dan Kartu Kredit / Investasi) untuk melakukan transfer.');
+    }
+    populateAccountDropdowns();
+    document.getElementById('trfDate').valueAsDate = new Date();
+    setCurrencyPair('trfNominalDisplay', 'trfNominalRaw', 0, true);
+    setCurrencyPair('trfAdminDisplay', 'trfAdminRaw', 0, true);
+    document.getElementById('trfNote').value = '';
+    onTransferTargetChange();
+    new bootstrap.Modal(document.getElementById('transferModal')).show();
+  }
+
+  function onTransferTargetChange() {
+    const toName = document.getElementById('trfToSelect').value;
+    const computed = computeAccountBalances();
+    const targetAcc = computed.find(a => a.NamaRekening === toName);
+    const helper = document.getElementById('ccTransferHelper');
+
+    if (targetAcc && targetAcc.Jenis === 'Kartu Kredit') {
+      helper.classList.remove('d-none');
+      const outstanding = Math.max(targetAcc.currentBalance, 0);
+      helper.dataset.outstanding = outstanding;
+      document.getElementById('ccOutstandingInfo').innerHTML =
+        `Total kewajiban berjalan <b>${escapeHtml(targetAcc.NamaRekening)}</b>: <b>${formatRp(outstanding)}</b>`;
+    } else {
+      helper.classList.add('d-none');
+    }
+  }
+
+  function fillCcFullAmount() {
+    const helper = document.getElementById('ccTransferHelper');
+    const outstanding = Number(helper.dataset.outstanding || 0);
+    setCurrencyPair('trfNominalDisplay', 'trfNominalRaw', outstanding, false);
+    document.getElementById('trfNote').value = 'Pelunasan Penuh Tagihan CC';
+  }
+
+  function setTransferNotePreset(text) {
+    document.getElementById('trfNote').value = text;
+    document.getElementById('trfNominalDisplay').focus();
+  }
+
+  async function submitTransfer(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveTransfer');
+    if (btn.disabled) return;
+
+    const fromAcc = document.getElementById('trfFromSelect').value;
+    const toAcc = document.getElementById('trfToSelect').value;
+    const nominal = Number(document.getElementById('trfNominalRaw').value || 0);
+    const biayaAdmin = Number(document.getElementById('trfAdminRaw').value || 0);
+    const tanggal = document.getElementById('trfDate').value;
+    const catatan = document.getElementById('trfNote').value.trim() || `Transfer ke ${toAcc}`;
+
+    if (fromAcc === toAcc) return alert('Rekening asal dan rekening tujuan tidak boleh sama.');
+    if (!nominal || nominal <= 0) return alert('Masukkan nominal transfer yang valid.');
+
+    btn.disabled = true;
+    btn.textContent = 'Memproses...';
+
+    const profile = getActiveProfile();
+    const clientId = generateClientId('TRF');
+
+    try {
+      if (API_URL) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'transferAccount',
+            token: FAMILY_TOKEN,
+            clientId,
+            anggota: profile.Nama,
+            rekeningAsal: fromAcc,
+            rekeningTujuan: toAcc,
+            nominal,
+            biayaAdmin,
+            tanggal,
+            catatan
+          })
+        });
+        const data = await res.json();
+        if (data.status !== 'success') return alert(data.message);
+        await loadData();
+      } else {
+        state.transaksi.push({
+          ID: clientId,
+          Tanggal: tanggal,
+          Anggota: profile.Nama,
+          Tipe: 'Transfer',
+          Kategori: 'Transfer Antar Akun',
+          Nominal: nominal,
+          Catatan: catatan,
+          Rekening: fromAcc,
+          RekeningTujuan: toAcc
+        });
+        if (biayaAdmin > 0) {
+          state.transaksi.push({
+            ID: clientId + '-FEE',
+            Tanggal: tanggal,
+            Anggota: profile.Nama,
+            Tipe: 'Pengeluaran',
+            Kategori: 'Tagihan & Utilitas',
+            Nominal: biayaAdmin,
+            Catatan: `Biaya Admin Transfer (${fromAcc} → ${toAcc})`,
+            Rekening: fromAcc,
+            RekeningTujuan: ''
+          });
+        }
+        localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
+        renderAll();
+      }
+      bootstrap.Modal.getInstance(document.getElementById('transferModal')).hide();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Proses Transfer';
+    }
   }
 
   function renderAccounts() {
@@ -1302,20 +1611,34 @@
       const safeName = escapeHtml(a.NamaRekening);
       const safeType = escapeHtml(a.Jenis);
       const safeOwner = escapeHtml(a.Pemilik);
+      const rawNoRek = String(a.NomorRekening || '').trim();
+      const safeNoRekRaw = escapeHtml(rawNoRek);
+      const safeNoRekShow = escapeHtml(formatAccountNumberDisplay(rawNoRek));
+
       const isCC = a.Jenis === 'Kartu Kredit';
       const isInv = a.Jenis === 'Investasi';
       const icon = isCC ? 'bi-credit-card-fill text-danger' : (isInv ? 'bi-graph-up-arrow text-invest' : 'bi-bank2 text-success');
       const limit = Number(a.LimitKredit || 0);
       const sisaLimit = isCC && limit > 0 ? ` • Sisa limit ${formatRp(Math.max(limit - a.currentBalance, 0))}` : '';
 
+      const noRekBadge = rawNoRek ? `
+        <div class="mt-1 d-flex align-items-center gap-1">
+          <span class="badge bg-secondary-subtle text-body border font-monospace">${safeNoRekShow}</span>
+          <button class="btn btn-link btn-sm p-0 text-decoration-none text-accent" style="font-size:0.75rem;" data-norek="${safeNoRekRaw}" data-name="${safeName}" onclick="copyAccountNumber(this.dataset.norek, this.dataset.name)" title="Salin Nomor Rekening">
+            <i class="bi bi-copy"></i> Salin
+          </button>
+        </div>
+      ` : '';
+
       return `
         <div class="card card-stat p-3">
           <div class="d-flex justify-content-between align-items-start">
-            <div class="d-flex gap-2 align-items-center">
-              <div class="fs-4"><i class="bi ${icon}"></i></div>
+            <div class="d-flex gap-2 align-items-start">
+              <div class="fs-4 mt-1"><i class="bi ${icon}"></i></div>
               <div>
                 <div class="fw-bold">${safeName}</div>
                 <small class="text-muted">${safeType} • ${safeOwner}${sisaLimit}</small>
+                ${noRekBadge}
               </div>
             </div>
             <div class="text-end">
@@ -1327,7 +1650,7 @@
           </div>
           <div class="d-flex justify-content-end gap-2 mt-2 pt-2 border-top">
             <button class="btn btn-sm btn-outline-secondary py-0 px-2" data-id="${safeId}" onclick="openEditAccountModal(this.dataset.id)">
-              <i class="bi bi-sliders"></i> Saldo Awal
+              <i class="bi bi-sliders"></i> Atur / Saldo Awal
             </button>
             <button class="btn btn-sm btn-outline-danger py-0 px-2" data-id="${safeId}" data-name="${safeName}" onclick="removeAccount(this.dataset.id, this.dataset.name)">
               <i class="bi bi-trash"></i>
@@ -1341,6 +1664,7 @@
   function toggleCreditLimitField() {
     const isCC = document.getElementById('accType').value === 'Kartu Kredit';
     document.getElementById('accCreditLimitWrap').classList.toggle('d-none', !isCC);
+    document.getElementById('lblAccNumber').textContent = isCC ? 'Nomor / 4 Digit Terakhir Kartu (Opsional)' : 'Nomor Rekening / ID Akun (Opsional)';
     document.getElementById('lblAccInitialBalance').textContent = isCC ? 'Tagihan Terpakai Saat Ini (Rp)' : 'Saldo Awal Saat Ini (Rp)';
   }
 
@@ -1353,9 +1677,10 @@
     const profile = getActiveProfile();
     const jenis = document.getElementById('accType').value;
     const nama = document.getElementById('accName').value.trim();
+    const nomorRekening = document.getElementById('accNumber').value.trim();
     const pemilik = profile.Peran === 'Admin' ? document.getElementById('accOwnerSelect').value : profile.Nama;
-    const saldoAwal = Number(document.getElementById('accInitialBalance').value || 0);
-    const limitKredit = Number(document.getElementById('accCreditLimit').value || 0);
+    const saldoAwal = Number(document.getElementById('accInitialBalanceRaw').value || 0);
+    const limitKredit = Number(document.getElementById('accCreditLimitRaw').value || 0);
 
     try {
       if (API_URL) {
@@ -1366,6 +1691,7 @@
             token: FAMILY_TOKEN,
             requester: profile.Nama,
             nama,
+            nomorRekening,
             jenis,
             pemilik,
             saldoAwal,
@@ -1379,6 +1705,7 @@
         state.rekening.push({
           ID: generateClientId('ACC'),
           NamaRekening: nama,
+          NomorRekening: nomorRekening,
           Jenis: jenis,
           Pemilik: pemilik,
           SaldoAwal: saldoAwal,
@@ -1390,6 +1717,8 @@
         renderAll();
       }
       e.target.reset();
+      setCurrencyPair('accInitialBalanceDisplay', 'accInitialBalanceRaw', 0, true);
+      setCurrencyPair('accCreditLimitDisplay', 'accCreditLimitRaw', 0, true);
       toggleCreditLimitField();
       bootstrap.Modal.getInstance(document.getElementById('addAccountModal')).hide();
     } finally {
@@ -1404,9 +1733,11 @@
     const isCC = acc.Jenis === 'Kartu Kredit';
     document.getElementById('editAccId').value = acc.ID;
     document.getElementById('editAccTitle').textContent = `${acc.NamaRekening} (${acc.Jenis})`;
+    document.getElementById('lblEditAccNumber').textContent = isCC ? 'Nomor / 4 Digit Terakhir Kartu (Opsional)' : 'Nomor Rekening / ID Akun (Opsional)';
+    document.getElementById('editAccNumber').value = acc.NomorRekening || '';
     document.getElementById('lblEditAccInitial').textContent = isCC ? 'Tagihan Awal Terpakai (Rp)' : 'Saldo Awal (Rp)';
-    document.getElementById('editAccInitial').value = Number(acc.SaldoAwal || 0);
-    document.getElementById('editAccLimit').value = Number(acc.LimitKredit || 0);
+    setCurrencyPair('editAccInitialDisplay', 'editAccInitialRaw', Number(acc.SaldoAwal || 0), false);
+    setCurrencyPair('editAccLimitDisplay', 'editAccLimitRaw', Number(acc.LimitKredit || 0), false);
     document.getElementById('editAccLimitWrap').classList.toggle('d-none', !isCC);
 
     new bootstrap.Modal(document.getElementById('editAccountModal')).show();
@@ -1420,8 +1751,9 @@
 
     const profile = getActiveProfile();
     const id = document.getElementById('editAccId').value;
-    const saldoAwal = Number(document.getElementById('editAccInitial').value || 0);
-    const limitKredit = Number(document.getElementById('editAccLimit').value || 0);
+    const nomorRekening = document.getElementById('editAccNumber').value.trim();
+    const saldoAwal = Number(document.getElementById('editAccInitialRaw').value || 0);
+    const limitKredit = Number(document.getElementById('editAccLimitRaw').value || 0);
 
     try {
       if (API_URL) {
@@ -1432,6 +1764,7 @@
             token: FAMILY_TOKEN,
             requester: profile.Nama,
             id,
+            nomorRekening,
             saldoAwal,
             limitKredit
           })
@@ -1442,10 +1775,12 @@
       } else {
         const acc = state.rekening.find(a => String(a.ID) === String(id));
         if (acc) {
+          acc.NomorRekening = nomorRekening;
           acc.SaldoAwal = saldoAwal;
           acc.LimitKredit = limitKredit;
           localStorage.setItem('fk_demo_acc', JSON.stringify(state.rekening));
         }
+        populateAccountDropdowns();
         renderAll();
       }
       bootstrap.Modal.getInstance(document.getElementById('editAccountModal')).hide();
@@ -1480,20 +1815,8 @@
   }
 
   // ============================================================================
-  // FORMAT NOMINAL OTOMATIS & KATEGORI KARTU IKON
+  // KATEGORI KARTU IKON & QUICK TAGS
   // ============================================================================
-  function formatNominalInput(el) {
-    const raw = el.value.replace(/\D/g, '');
-    document.getElementById('inputNominalRaw').value = raw;
-    el.value = raw ? Number(raw).toLocaleString('id-ID') : '';
-  }
-
-  function setNominalProgrammatically(val) {
-    const num = Math.round(Number(val) || 0);
-    document.getElementById('inputNominalRaw').value = num > 0 ? num : '';
-    document.getElementById('inputNominalDisplay').value = num > 0 ? num.toLocaleString('id-ID') : '';
-  }
-
   function renderCategoryCards(preselectCategoryName = '') {
     const profile = getActiveProfile();
     const isChild = profile.ModeUsia === 'Anak';
@@ -1576,7 +1899,7 @@
         const d = result.data;
         document.getElementById('t-keluar').checked = true;
         renderCategoryCards(d.kategori || '');
-        if (d.nominal) setNominalProgrammatically(d.nominal);
+        if (d.nominal) setCurrencyPair('inputNominalDisplay', 'inputNominalRaw', d.nominal, true);
         if (d.tanggal) document.getElementById('inputTanggal').value = d.tanggal;
         if (d.catatan) document.getElementById('inputCatatan').value = d.catatan;
 
@@ -1708,6 +2031,7 @@
     let catTotals = {};
 
     filtered.forEach(t => {
+      if (t.Tipe === 'Transfer') return; // Transfer antar rekening tidak mendistorsi arus kas bulanan
       const nom = Number(t.Nominal);
       if (t.Tipe === 'Pemasukan') masuk += nom;
       else if (t.Tipe === 'Investasi') invest += nom;
@@ -1732,6 +2056,7 @@
     bar.style.width = Math.min(expPct, 100) + '%';
     bar.className = 'progress-bar ' + (expPct > 95 ? 'bg-danger' : (expPct > 80 ? 'bg-warning' : 'bg-success'));
 
+    const activeTheme = WARM_THEMES.find(t => t.id === ACTIVE_THEME_ID) || WARM_THEMES[0];
     const ctx = document.getElementById('expenseChart').getContext('2d');
     if (expenseChartInstance) expenseChartInstance.destroy();
     const labels = Object.keys(catTotals);
@@ -1743,7 +2068,7 @@
         labels: labels.length ? labels : ['Belum ada pengeluaran'],
         datasets: [{
           data: values.length ? values : [1],
-          backgroundColor: values.length ? [APP_ACCENT, '#dc3545', '#ffc107', '#198754', '#6f42c1', '#fd7e14', '#20c997'] : ['#e9ecef']
+          backgroundColor: values.length ? [activeTheme.start, activeTheme.end, '#e09f3e', '#386641', '#a4385c', '#4ea8de', '#8d5b4c'] : ['#e9ecef']
         }]
       },
       options: {
@@ -1764,23 +2089,27 @@
     const profile = getActiveProfile();
     const isMasuk = t.Tipe === 'Pemasukan';
     const isInvest = t.Tipe === 'Investasi';
+    const isTransfer = t.Tipe === 'Transfer';
     const memberObj = state.anggota.find(a => a.Nama === t.Anggota);
     const badgeColor = sanitizeColor(memberObj ? memberObj.Warna : '#6c757d');
     const avIcon = sanitizeIcon(memberObj ? memberObj.Avatar : 'bi-person-circle');
-    const amountClass = isMasuk ? 'text-success' : (isInvest ? 'text-invest' : 'text-danger');
-    const prefix = isMasuk ? '+' : (isInvest ? '↗' : '-');
+
+    const amountClass = isTransfer ? 'text-accent' : (isMasuk ? 'text-success' : (isInvest ? 'text-invest' : 'text-danger'));
+    const prefix = isTransfer ? '⇄' : (isMasuk ? '+' : (isInvest ? '↗' : '-'));
     const tgl = String(t.Tanggal).slice(0, 10);
     const todayStr = new Date().toISOString().slice(0, 10);
 
     const catObj = state.kategori.find(c => c.NamaDewasa === t.Kategori);
-    const catLabel = (profile.ModeUsia === 'Anak' && catObj) ? catObj.NamaAnak : t.Kategori;
+    const catLabel = isTransfer
+      ? `${t.Rekening} → ${t.RekeningTujuan || ''}`
+      : ((profile.ModeUsia === 'Anak' && catObj) ? catObj.NamaAnak : t.Kategori);
 
     const canDelete = allowDeleteBtn && (profile.Peran === 'Admin' || (t.Anggota === profile.Nama && tgl === todayStr));
     const safeId = escapeHtml(t.ID);
     const safeMember = escapeHtml(t.Anggota);
     const safeCat = escapeHtml(catLabel);
     const safeDate = escapeHtml(tgl);
-    const safeRek = t.Rekening ? ` • <span class="text-accent">${escapeHtml(t.Rekening)}</span>` : '';
+    const safeRek = (!isTransfer && t.Rekening) ? ` • <span class="text-accent">${escapeHtml(t.Rekening)}</span>` : '';
     const safeNote = t.Catatan ? ' • ' + escapeHtml(t.Catatan) : '';
 
     return `
@@ -1858,6 +2187,7 @@
     let yrMasuk = 0, yrKeluar = 0, yrInvest = 0;
 
     visibleTrx.forEach(t => {
+      if (t.Tipe === 'Transfer') return;
       const tgl = String(t.Tanggal);
       if (tgl.startsWith(selectedYear)) {
         const mIdx = parseInt(tgl.slice(5, 7), 10) - 1;
@@ -1883,6 +2213,7 @@
       </tr>
     `).join('');
 
+    const activeTheme = WARM_THEMES.find(t => t.id === ACTIVE_THEME_ID) || WARM_THEMES[0];
     const ctx = document.getElementById('annualChart').getContext('2d');
     if (annualChartInstance) annualChartInstance.destroy();
     annualChartInstance = new Chart(ctx, {
@@ -1890,9 +2221,9 @@
       data: {
         labels: monthNames,
         datasets: [
-          { label: 'Masuk', data: monthly.map(m => m.masuk), backgroundColor: '#198754' },
-          { label: 'Keluar', data: monthly.map(m => m.keluar), backgroundColor: '#dc3545' },
-          { label: 'Investasi', data: monthly.map(m => m.invest), backgroundColor: APP_ACCENT }
+          { label: 'Masuk', data: monthly.map(m => m.masuk), backgroundColor: '#386641' },
+          { label: 'Keluar', data: monthly.map(m => m.keluar), backgroundColor: activeTheme.start },
+          { label: 'Investasi', data: monthly.map(m => m.invest), backgroundColor: activeTheme.end }
         ]
       },
       options: {
@@ -1961,7 +2292,7 @@
     const profile = getActiveProfile();
     document.getElementById('payBillId').value = id;
     document.getElementById('payBillTitle').textContent = nama;
-    document.getElementById('payBillActualAmount').value = nominal;
+    setCurrencyPair('payBillActualDisplay', 'payBillActualRaw', Number(nominal || 0), false);
     document.getElementById('payBillPayerName').textContent = profile.Nama;
     new bootstrap.Modal(document.getElementById('payBillModal')).show();
   }
@@ -1970,13 +2301,16 @@
     e.preventDefault();
     const btn = document.getElementById('btnConfirmPayBill');
     if (btn.disabled) return;
+
+    const actualNominal = Number(document.getElementById('payBillActualRaw').value);
+    if (!actualNominal || actualNominal <= 0) return alert('Masukkan nominal pembayaran yang valid.');
+
     btn.disabled = true;
     btn.textContent = 'Memproses...';
 
     const profile = getActiveProfile();
     const id = document.getElementById('payBillId').value;
     const nama = document.getElementById('payBillTitle').textContent;
-    const actualNominal = Number(document.getElementById('payBillActualAmount').value);
     const rekening = document.getElementById('payBillAccountSelect').value || 'Tabungan Utama';
     const currentMonth = new Date().toISOString().slice(0, 7);
     const clientId = generateClientId('TRX');
@@ -2012,7 +2346,8 @@
           Kategori: 'Tagihan & Utilitas',
           Nominal: actualNominal,
           Catatan: 'Bayar Tagihan: ' + nama,
-          Rekening: rekening
+          Rekening: rekening,
+          RekeningTujuan: ''
         });
         localStorage.setItem('fk_demo_bill', JSON.stringify(state.tagihan));
         localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
@@ -2058,215 +2393,4 @@
     btn.disabled = true;
     btn.textContent = 'Menyimpan...';
 
-    const profile = getActiveProfile();
-    const clientId = generateClientId('TRX');
-    const newTrx = {
-      ID: clientId,
-      Tanggal: tglVal,
-      Anggota: profile.Nama,
-      Tipe: tipeVal,
-      Kategori: katVal,
-      Nominal: rawNominal,
-      Catatan: document.getElementById('inputCatatan').value,
-      Rekening: rekVal
-    };
-
-    try {
-      if (API_URL) {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'addTrx',
-            token: FAMILY_TOKEN,
-            clientId: newTrx.ID,
-            tanggal: newTrx.Tanggal,
-            anggota: newTrx.Anggota,
-            tipe: newTrx.Tipe,
-            kategori: newTrx.Kategori,
-            nominal: newTrx.Nominal,
-            catatan: newTrx.Catatan,
-            rekening: newTrx.Rekening
-          })
-        });
-        const data = await res.json();
-        if (data.status !== 'success') return alert(data.message);
-        await loadData();
-      } else {
-        state.transaksi.push(newTrx);
-        localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
-        renderAll();
-      }
-
-      document.getElementById('trxForm').reset();
-      document.getElementById('inputNominalRaw').value = '';
-      document.getElementById('inputTanggal').valueAsDate = new Date();
-      document.getElementById('scanStatusBox').classList.add('d-none');
-      renderCategoryCards();
-      populateAccountDropdowns();
-      switchTab('dashboard');
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Simpan Catatan';
-    }
-  }
-
-  async function submitBill(e) {
-    e.preventDefault();
-    const btn = document.getElementById('btnSaveBill');
-    if (btn.disabled) return;
-    btn.disabled = true;
-
-    const profile = getActiveProfile();
-    const nama = document.getElementById('billName').value;
-    const nominal = Number(document.getElementById('billAmount').value);
-    const tglJatuhTempo = Number(document.getElementById('billDue').value);
-    const clientId = generateClientId('BILL');
-
-    try {
-      if (API_URL) {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'addBill',
-            token: FAMILY_TOKEN,
-            requester: profile.Nama,
-            clientId,
-            nama,
-            nominal,
-            tglJatuhTempo
-          })
-        });
-        const data = await res.json();
-        if (data.status !== 'success') return alert(data.message);
-        await loadData();
-      } else {
-        state.tagihan.push({
-          ID: clientId,
-          NamaTagihan: nama,
-          Nominal: nominal,
-          TanggalJatuhTempo: tglJatuhTempo,
-          BulanTerakhirBayar: ''
-        });
-        localStorage.setItem('fk_demo_bill', JSON.stringify(state.tagihan));
-        renderAll();
-      }
-
-      e.target.reset();
-      bootstrap.Modal.getInstance(document.getElementById('addBillModal')).hide();
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async function addNewMember() {
-    const btn = document.getElementById('btnAddMember');
-    if (btn.disabled) return;
-
-    const nama = document.getElementById('newMemberName').value.trim();
-    const modeUsia = document.getElementById('newMemberAgeMode').value;
-    const peran = document.getElementById('newMemberRole').value;
-    if (!nama) return alert('Isi nama panggilan anggota.');
-
-    if (state.anggota.some(a => a.Nama.toLowerCase() === nama.toLowerCase())) {
-      return alert(`Anggota bernama "${nama}" sudah ada.`);
-    }
-
-    btn.disabled = true;
-    const profile = getActiveProfile();
-    const colors = ['#0d6efd', '#d63384', '#fd7e14', '#198754', '#6f42c1', '#20c997'];
-    const warna = colors[state.anggota.length % colors.length];
-    const avatar = modeUsia === 'Anak' ? 'bi-emoji-smile-fill' : (modeUsia === 'Lansia' ? 'bi-glasses' : 'bi-person-circle');
-
-    try {
-      if (API_URL) {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'addMember',
-            token: FAMILY_TOKEN,
-            requester: profile.Nama,
-            nama,
-            modeUsia,
-            peran,
-            warna,
-            avatar
-          })
-        });
-        const data = await res.json();
-        if (data.status !== 'success') return alert(data.message);
-        await loadData();
-      } else {
-        state.anggota.push({ ID: generateClientId('USR'), Nama: nama, ModeUsia: modeUsia, Peran: peran, Warna: warna, Status: 'Aktif', Avatar: avatar });
-        populateMemberSelectors();
-      }
-      document.getElementById('newMemberName').value = '';
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async function removeMember(id, nama) {
-    if (!confirm(`Nonaktifkan anggota "${nama}"? Riwayat transaksinya tetap aman.`)) return;
-    const profile = getActiveProfile();
-
-    if (API_URL) {
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'removeMember',
-          token: FAMILY_TOKEN,
-          requester: profile.Nama,
-          id
-        })
-      });
-      const data = await res.json();
-      if (data.status !== 'success') return alert(data.message);
-      await loadData();
-    } else {
-      state.anggota = state.anggota.filter(a => a.ID !== id);
-      populateMemberSelectors();
-    }
-  }
-
-  function saveSettings() {
-    API_URL = document.getElementById('apiUrlInput').value.trim();
-    FAMILY_TOKEN = document.getElementById('familyTokenInput').value.trim();
-    CURRENT_USER_NAME = document.getElementById('deviceOwnerSelect').value;
-
-    localStorage.setItem('fk_api_url', API_URL);
-    localStorage.setItem('fk_family_token', FAMILY_TOKEN);
-    localStorage.setItem('fk_user_name', CURRENT_USER_NAME);
-
-    bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
-    if (API_URL) loadData();
-    else {
-      applyAdaptiveUI();
-      renderAll();
-    }
-  }
-
-  function toggleTokenVisibility() {
-    const input = document.getElementById('familyTokenInput');
-    const icon = document.getElementById('tokenEyeIcon');
-    const isPass = input.type === 'password';
-    input.type = isPass ? 'text' : 'password';
-    icon.className = isPass ? 'bi bi-eye-slash' : 'bi bi-eye';
-  }
-
-  function switchTab(tabName) {
-    document.querySelectorAll('.tab-content-panel').forEach(el => el.classList.add('d-none'));
-    document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
-    document.getElementById('tab-' + tabName).classList.remove('d-none');
-    document.getElementById('nav-' + tabName).classList.add('active');
-    if (tabName === 'rekening') renderAccounts();
-  }
-
-  function toggleTheme() {
-    const html = document.documentElement;
-    const isDark = html.getAttribute('data-bs-theme') === 'dark';
-    html.setAttribute('data-bs-theme', isDark ? 'light' : 'dark');
-    document.getElementById('themeIcon').className = isDark ? 'bi bi-moon-stars' : 'bi bi-sun-fill';
-  }
-</script>
-</body>
-</html>
+    const profile =
