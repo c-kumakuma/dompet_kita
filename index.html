@@ -79,7 +79,7 @@
       box-shadow: 0 3px 10px rgba(0,0,0,0.14);
     }
 
-    #editMemberModal {
+    #editMemberModal, #budgetSetupModal {
       z-index: 1065 !important;
     }
 
@@ -321,6 +321,20 @@
         <span>Porsi Investasi (Saving Rate)</span>
         <span id="investRatioText" class="fw-semibold text-invest">0%</span>
       </div>
+    </div>
+
+    <!-- KARTU PEMANTAU ANGGARAN BERTAHAP (V5.1) -->
+    <div id="budgetMonitorCard" class="card card-stat p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+          <h6 class="fw-bold mb-0" id="budgetCardTitle">Target Anggaran Bulan Ini</h6>
+          <small class="text-muted" style="font-size:0.72rem;" id="budgetCardSubtitle">Pantau pos pengeluaran pilihan Anda</small>
+        </div>
+        <button class="btn btn-sm btn-outline-accent rounded-pill fw-semibold admin-only" onclick="openBudgetSetupModal()">
+          <i class="bi bi-sliders2"></i> Atur
+        </button>
+      </div>
+      <div id="budgetProgressList" class="d-flex flex-column gap-2"></div>
     </div>
 
     <!-- Grafik Proporsi Pengeluaran -->
@@ -581,6 +595,33 @@
         <h5 class="fw-bold">Siapa Pemilik HP Ini?</h5>
         <p class="text-muted small mb-3">Tampilan aplikasi otomatis menyesuaikan usia & peran pemilik perangkat.</p>
         <div id="onboardingMemberButtons" class="d-grid gap-2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ATUR ANGGARAN BERTAHAP PER KATEGORI (V5.1) -->
+<div class="modal fade" id="budgetSetupModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content rounded-4">
+      <div class="modal-header">
+        <div>
+          <h6 class="modal-title fw-bold mb-0"><i class="bi bi-bullseye text-accent me-1"></i> Target Anggaran Bulanan</h6>
+          <small class="text-muted" style="font-size:0.72rem;">Isi hanya pada pos yang ingin dikendalikan (0 = bebas/tanpa batas)</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-light border small py-2 px-3 mb-3">
+          <i class="bi bi-lightbulb-fill text-warning me-1"></i>
+          <strong>Tips Mulai Bertahap:</strong> Cukup pasang target pada 1–2 pos yang paling sering terasa boros (misal: <em>Makan & Minum</em>), atau gunakan tombol <strong>Saran Bulan Lalu</strong>.
+        </div>
+        <div id="budgetSetupList" class="d-flex flex-column gap-3"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-accent w-100 fw-bold" id="btnSaveBudgets" onclick="saveBudgets()">
+          <i class="bi bi-check2-circle me-1"></i> Simpan Target Anggaran
+        </button>
       </div>
     </div>
   </div>
@@ -865,6 +906,19 @@
           <div class="row g-2" id="warmThemeGrid"></div>
         </div>
 
+        <!-- Pengaturan Target Anggaran (V5.1) -->
+        <div class="mb-3 pb-3 border-bottom admin-only">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small fw-semibold">Target Anggaran Bulanan</div>
+              <small class="text-muted" style="font-size:0.72rem;">Atur plafon pengeluaran bertahap per kategori</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-accent rounded-pill fw-semibold" onclick="openBudgetSetupModal()">
+              <i class="bi bi-bullseye"></i> Atur Anggaran
+            </button>
+          </div>
+        </div>
+
         <!-- Profil Aktif Perangkat -->
         <div class="mb-3">
           <div class="d-flex justify-content-between align-items-center mb-1">
@@ -946,6 +1000,7 @@
   let CURRENT_USER_NAME = localStorage.getItem('fk_user_name') || '';
   let APP_THEME_ID = localStorage.getItem('fk_warm_theme_id') || 'terracotta';
   let HIDE_AMOUNTS = localStorage.getItem('fk_hide_amounts') === 'true';
+  let LOCAL_BUDGETS = JSON.parse(localStorage.getItem('fk_local_budgets')) || {};
   let isSyncing = false;
 
   const AVATAR_LIST = [
@@ -962,23 +1017,23 @@
       { ID: 'USR-3', Nama: 'Anak', ModeUsia: 'Anak', Peran: 'Anggota', Warna: '#e8590c', Status: 'Aktif', Avatar: 'bi-emoji-smile-fill' }
     ],
     kategori: [
-      { ID: 'CAT-1', Tipe: 'Pengeluaran', NamaDewasa: 'Makan & Minum', NamaAnak: 'Jajan & Makan', Ikon: 'bi-cup-hot-fill', UntukAnak: 'Ya' },
-      { ID: 'CAT-2', Tipe: 'Pengeluaran', NamaDewasa: 'Belanja Rumah Tangga', NamaAnak: 'Belanja Keperluan', Ikon: 'bi-cart-fill', UntukAnak: 'Tidak' },
-      { ID: 'CAT-3', Tipe: 'Pengeluaran', NamaDewasa: 'Tagihan & Utilitas', NamaAnak: 'Tagihan', Ikon: 'bi-receipt', UntukAnak: 'Tidak' },
-      { ID: 'CAT-4', Tipe: 'Pengeluaran', NamaDewasa: 'Transportasi & Bensin', NamaAnak: 'Ongkos / Transport', Ikon: 'bi-fuel-pump-fill', UntukAnak: 'Ya' },
-      { ID: 'CAT-5', Tipe: 'Pengeluaran', NamaDewasa: 'Pendidikan & Anak', NamaAnak: 'Keperluan Sekolah', Ikon: 'bi-book-fill', UntukAnak: 'Ya' },
-      { ID: 'CAT-6', Tipe: 'Pengeluaran', NamaDewasa: 'Kesehatan', NamaAnak: 'Obat & Kesehatan', Ikon: 'bi-heart-pulse-fill', UntukAnak: 'Tidak' },
-      { ID: 'CAT-7', Tipe: 'Pengeluaran', NamaDewasa: 'Hiburan & Sosial', NamaAnak: 'Mainan & Hobi', Ikon: 'bi-controller', UntukAnak: 'Ya' },
-      { ID: 'CAT-8', Tipe: 'Pemasukan', NamaDewasa: 'Gaji / Penghasilan Utama', NamaAnak: 'Uang Saku', Ikon: 'bi-cash-stack', UntukAnak: 'Ya' },
-      { ID: 'CAT-9', Tipe: 'Pemasukan', NamaDewasa: 'Bonus / Tunjangan', NamaAnak: 'Hadiah / THR', Ikon: 'bi-gift-fill', UntukAnak: 'Ya' },
-      { ID: 'CAT-10', Tipe: 'Pemasukan', NamaDewasa: 'Usaha / Sampingan', NamaAnak: 'Hasil Karya', Ikon: 'bi-shop', UntukAnak: 'Tidak' },
-      { ID: 'CAT-11', Tipe: 'Pemasukan', NamaDewasa: 'Pencairan Investasi', NamaAnak: 'Ambil Tabungan', Ikon: 'bi-piggy-bank-fill', UntukAnak: 'Ya' },
-      { ID: 'CAT-12', Tipe: 'Pemasukan', NamaDewasa: 'Pemasukan Lainnya', NamaAnak: 'Pemasukan Lain', Ikon: 'bi-plus-circle-fill', UntukAnak: 'Ya' },
-      { ID: 'CAT-13', Tipe: 'Investasi', NamaDewasa: 'Dana Darurat', NamaAnak: 'Tabungan Cadangan', Ikon: 'bi-shield-check', UntukAnak: 'Tidak' },
-      { ID: 'CAT-14', Tipe: 'Investasi', NamaDewasa: 'Emas / Logam Mulia', NamaAnak: 'Tabungan Emas', Ikon: 'bi-gem', UntukAnak: 'Tidak' },
-      { ID: 'CAT-15', Tipe: 'Investasi', NamaDewasa: 'Reksadana', NamaAnak: 'Tabungan Target', Ikon: 'bi-graph-up-arrow', UntukAnak: 'Ya' },
-      { ID: 'CAT-16', Tipe: 'Investasi', NamaDewasa: 'Saham / SBN', NamaAnak: 'Investasi', Ikon: 'bi-bar-chart-line-fill', UntukAnak: 'Tidak' },
-      { ID: 'CAT-17', Tipe: 'Investasi', NamaDewasa: 'Tabungan Masa Depan', NamaAnak: 'Celengan / Tabungan', Ikon: 'bi-safe2-fill', UntukAnak: 'Ya' }
+      { ID: 'CAT-1', Tipe: 'Pengeluaran', NamaDewasa: 'Makan & Minum', NamaAnak: 'Jajan & Makan', Ikon: 'bi-cup-hot-fill', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-2', Tipe: 'Pengeluaran', NamaDewasa: 'Belanja Rumah Tangga', NamaAnak: 'Belanja Keperluan', Ikon: 'bi-cart-fill', UntukAnak: 'Tidak', BudgetBulanan: 0 },
+      { ID: 'CAT-3', Tipe: 'Pengeluaran', NamaDewasa: 'Tagihan & Utilitas', NamaAnak: 'Tagihan', Ikon: 'bi-receipt', UntukAnak: 'Tidak', BudgetBulanan: 0 },
+      { ID: 'CAT-4', Tipe: 'Pengeluaran', NamaDewasa: 'Transportasi & Bensin', NamaAnak: 'Ongkos / Transport', Ikon: 'bi-fuel-pump-fill', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-5', Tipe: 'Pengeluaran', NamaDewasa: 'Pendidikan & Anak', NamaAnak: 'Keperluan Sekolah', Ikon: 'bi-book-fill', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-6', Tipe: 'Pengeluaran', NamaDewasa: 'Kesehatan', NamaAnak: 'Obat & Kesehatan', Ikon: 'bi-heart-pulse-fill', UntukAnak: 'Tidak', BudgetBulanan: 0 },
+      { ID: 'CAT-7', Tipe: 'Pengeluaran', NamaDewasa: 'Hiburan & Sosial', NamaAnak: 'Mainan & Hobi', Ikon: 'bi-controller', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-8', Tipe: 'Pemasukan', NamaDewasa: 'Gaji / Penghasilan Utama', NamaAnak: 'Uang Saku', Ikon: 'bi-cash-stack', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-9', Tipe: 'Pemasukan', NamaDewasa: 'Bonus / Tunjangan', NamaAnak: 'Hadiah / THR', Ikon: 'bi-gift-fill', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-10', Tipe: 'Pemasukan', NamaDewasa: 'Usaha / Sampingan', NamaAnak: 'Hasil Karya', Ikon: 'bi-shop', UntukAnak: 'Tidak', BudgetBulanan: 0 },
+      { ID: 'CAT-11', Tipe: 'Pemasukan', NamaDewasa: 'Pencairan Investasi', NamaAnak: 'Ambil Tabungan', Ikon: 'bi-piggy-bank-fill', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-12', Tipe: 'Pemasukan', NamaDewasa: 'Pemasukan Lainnya', NamaAnak: 'Pemasukan Lain', Ikon: 'bi-plus-circle-fill', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-13', Tipe: 'Investasi', NamaDewasa: 'Dana Darurat', NamaAnak: 'Tabungan Cadangan', Ikon: 'bi-shield-check', UntukAnak: 'Tidak', BudgetBulanan: 0 },
+      { ID: 'CAT-14', Tipe: 'Investasi', NamaDewasa: 'Emas / Logam Mulia', NamaAnak: 'Tabungan Emas', Ikon: 'bi-gem', UntukAnak: 'Tidak', BudgetBulanan: 0 },
+      { ID: 'CAT-15', Tipe: 'Investasi', NamaDewasa: 'Reksadana', NamaAnak: 'Tabungan Target', Ikon: 'bi-graph-up-arrow', UntukAnak: 'Ya', BudgetBulanan: 0 },
+      { ID: 'CAT-16', Tipe: 'Investasi', NamaDewasa: 'Saham / SBN', NamaAnak: 'Investasi', Ikon: 'bi-bar-chart-line-fill', UntukAnak: 'Tidak', BudgetBulanan: 0 },
+      { ID: 'CAT-17', Tipe: 'Investasi', NamaDewasa: 'Tabungan Masa Depan', NamaAnak: 'Celengan / Tabungan', Ikon: 'bi-safe2-fill', UntukAnak: 'Ya', BudgetBulanan: 0 }
     ],
     rekening: JSON.parse(localStorage.getItem('fk_demo_acc')) || [
       { ID: 'ACC-1', NamaRekening: 'Dompet Tunai', Jenis: 'Tabungan', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif', NomorRekening: '' },
@@ -991,6 +1046,20 @@
 
   let expenseChartInstance = null;
   let annualChartInstance = null;
+
+  function applyLocalBudgetsFallback() {
+    state.kategori.forEach(c => {
+      const serverVal = Number(c.BudgetBulanan || 0);
+      if (serverVal > 0) {
+        LOCAL_BUDGETS[c.ID] = serverVal;
+      } else if (LOCAL_BUDGETS[c.ID] !== undefined) {
+        c.BudgetBulanan = Number(LOCAL_BUDGETS[c.ID] || 0);
+      } else {
+        c.BudgetBulanan = 0;
+      }
+    });
+    localStorage.setItem('fk_local_budgets', JSON.stringify(LOCAL_BUDGETS));
+  }
 
   function bindCurrencyPair(displayEl, hiddenId) {
     const raw = String(displayEl.value || '').replace(/\D/g, '');
@@ -1100,6 +1169,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    applyLocalBudgetsFallback();
     setWarmTheme(APP_THEME_ID);
     updatePrivacyIcon();
 
@@ -1182,6 +1252,7 @@
     document.getElementById('seniorQuickActions').classList.add('d-none');
     document.getElementById('chartCard').classList.remove('d-none');
     document.getElementById('healthBarCard').classList.remove('d-none');
+    document.getElementById('budgetMonitorCard').classList.remove('d-none');
 
     document.querySelectorAll('.adult-only').forEach(el => {
       el.classList.toggle('d-none', mode === 'Anak' || mode === 'Lansia');
@@ -1201,6 +1272,8 @@
       document.getElementById('lblBtnMasuk').textContent = 'Uang Masuk';
       document.getElementById('lblBtnInvest').textContent = 'Menabung';
       document.getElementById('healthBarCard').classList.add('d-none');
+      document.getElementById('budgetCardTitle').textContent = 'Batas Uang Jajan Bulan Ini';
+      document.getElementById('budgetCardSubtitle').textContent = 'Pantau sisa jatah jajan kamu';
       document.getElementById('chartTitle').textContent = 'Jajan Dipakai Untuk Apa?';
     } else if (mode === 'Lansia') {
       document.body.classList.add('mode-lansia');
@@ -1214,6 +1287,7 @@
       document.getElementById('lblBtnInvest').textContent = 'Tabungan';
       document.getElementById('chartCard').classList.add('d-none');
       document.getElementById('healthBarCard').classList.add('d-none');
+      document.getElementById('budgetMonitorCard').classList.add('d-none');
     } else {
       document.getElementById('saldoTitle').textContent = 'Sisa Arus Kas Bulan Ini';
       document.getElementById('lblStatMasuk').innerHTML = '<i class="bi bi-arrow-down-circle"></i> Pemasukan';
@@ -1222,6 +1296,8 @@
       document.getElementById('lblBtnKeluar').textContent = 'Keluar';
       document.getElementById('lblBtnMasuk').textContent = 'Masuk';
       document.getElementById('lblBtnInvest').textContent = 'Investasi';
+      document.getElementById('budgetCardTitle').textContent = 'Target Anggaran Bulan Ini';
+      document.getElementById('budgetCardSubtitle').textContent = 'Pantau pos pengeluaran pilihan Anda';
       document.getElementById('chartTitle').textContent = 'Proporsi Pengeluaran Konsumtif';
     }
 
@@ -1234,6 +1310,211 @@
     renderCategoryCards();
     switchTab('catat');
     setTimeout(() => document.getElementById('inputNominalDisplay').focus(), 200);
+  }
+
+  /* ===================================================================== */
+  /* FITUR BUDGETING BERTAHAP + SARAN RATA-RATA BULAN LALU (V5.1)          */
+  /* ===================================================================== */
+  function getPreviousMonthKey() {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 1);
+    return d.toISOString().slice(0, 7);
+  }
+
+  function getLastMonthSpendByCategory() {
+    const prevMonth = getPreviousMonthKey();
+    const totals = {};
+    state.transaksi.forEach(t => {
+      if (t.Tipe === 'Pengeluaran' && String(t.Tanggal).slice(0, 7) === prevMonth) {
+        totals[t.Kategori] = (totals[t.Kategori] || 0) + Number(t.Nominal || 0);
+      }
+    });
+    return totals;
+  }
+
+  function openBudgetSetupModal() {
+    const expenseCats = state.kategori.filter(c => c.Tipe === 'Pengeluaran');
+    const lastMonthTotals = getLastMonthSpendByCategory();
+    const prevMonthLabel = new Date(getPreviousMonthKey() + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+    const listEl = document.getElementById('budgetSetupList');
+    listEl.innerHTML = expenseCats.map(c => {
+      const safeId = escapeHtml(c.ID);
+      const safeName = escapeHtml(c.NamaDewasa);
+      const safeIcon = sanitizeIcon(c.Ikon, 'bi-tag-fill');
+      const currentBudget = Number(c.BudgetBulanan || 0);
+      const lastSpent = Math.round(lastMonthTotals[c.NamaDewasa] || 0);
+
+      const suggestBtnHtml = lastSpent > 0
+        ? `<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-accent" style="font-size:0.74rem;"
+             onclick="applySuggestedBudget('${safeId}', ${lastSpent})">
+             <i class="bi bi-magic"></i> Saran ${prevMonthLabel}: <b>Rp ${lastSpent.toLocaleString('id-ID')}</b>
+           </button>`
+        : `<span class="text-muted" style="font-size:0.72rem;">Belum ada data bulan lalu</span>`;
+
+      return `
+        <div class="p-2.5 rounded-3 border bg-body p-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <div class="fw-semibold small"><i class="bi ${safeIcon} text-accent me-1"></i> ${safeName}</div>
+            ${suggestBtnHtml}
+          </div>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text fw-bold">Rp</span>
+            <input type="text" inputmode="numeric" class="form-control fw-bold budget-display-input"
+              id="budDisp-${safeId}"
+              value="${currentBudget > 0 ? currentBudget.toLocaleString('id-ID') : ''}"
+              placeholder="0 (Tanpa batas)"
+              oninput="bindCurrencyPair(this, 'budRaw-${safeId}')">
+            <button type="button" class="btn btn-outline-secondary" onclick="applySuggestedBudget('${safeId}', 0)" title="Reset ke 0 (Tanpa Batas)">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+          <input type="hidden" class="budget-raw-input" data-cat-id="${safeId}" id="budRaw-${safeId}" value="${currentBudget}">
+        </div>
+      `;
+    }).join('');
+
+    const settingsEl = document.getElementById('settingsModal');
+    const settingsInstance = bootstrap.Modal.getInstance(settingsEl);
+    const budgetModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('budgetSetupModal'));
+
+    if (settingsEl && settingsEl.classList.contains('show') && settingsInstance) {
+      settingsEl.addEventListener('hidden.bs.modal', () => {
+        budgetModal.show();
+      }, { once: true });
+      settingsInstance.hide();
+    } else {
+      budgetModal.show();
+    }
+  }
+
+  function applySuggestedBudget(catId, amount) {
+    setCurrencyPair(`budDisp-${catId}`, `budRaw-${catId}`, amount, true);
+  }
+
+  async function saveBudgets() {
+    const btn = document.getElementById('btnSaveBudgets');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+
+    const profile = getActiveProfile();
+    const updates = [];
+    document.querySelectorAll('.budget-raw-input').forEach(inp => {
+      const catId = inp.dataset.catId;
+      const val = Math.max(0, Number(inp.value || 0));
+      updates.push({ id: catId, budget: val });
+      LOCAL_BUDGETS[catId] = val;
+      const catObj = state.kategori.find(c => String(c.ID) === String(catId));
+      if (catObj) catObj.BudgetBulanan = val;
+    });
+
+    localStorage.setItem('fk_local_budgets', JSON.stringify(LOCAL_BUDGETS));
+
+    try {
+      if (API_URL && FAMILY_TOKEN) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'updateBudgets',
+            token: FAMILY_TOKEN,
+            requester: profile.Nama,
+            budgets: updates
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          await loadData();
+        } else {
+          renderDashboard();
+        }
+      } else {
+        renderDashboard();
+      }
+      bootstrap.Modal.getInstance(document.getElementById('budgetSetupModal')).hide();
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Simpan Target Anggaran';
+    }
+  }
+
+  function renderBudgetProgress(filteredMonthTrx) {
+    const profile = getActiveProfile();
+    const mode = profile.ModeUsia || 'Dewasa';
+    const cardEl = document.getElementById('budgetMonitorCard');
+    const listEl = document.getElementById('budgetProgressList');
+
+    if (mode === 'Lansia') {
+      cardEl.classList.add('d-none');
+      return;
+    }
+
+    let budgetedCats = state.kategori.filter(c => c.Tipe === 'Pengeluaran' && Number(c.BudgetBulanan || 0) > 0);
+    if (mode === 'Anak') {
+      budgetedCats = budgetedCats.filter(c => c.UntukAnak === 'Ya');
+    }
+
+    if (budgetedCats.length === 0) {
+      if (profile.Peran === 'Admin') {
+        cardEl.classList.remove('d-none');
+        listEl.innerHTML = `
+          <div class="p-2.5 rounded-3 bg-body-tertiary border text-center p-2">
+            <p class="small text-muted mb-2">Belum ada target anggaran aktif. Mulai bertahap dari 1 pos yang paling sering boros (misal: Makan & Minum).</p>
+            <button class="btn btn-sm btn-accent rounded-pill px-3 fw-semibold" onclick="openBudgetSetupModal()">
+              <i class="bi bi-plus-circle me-1"></i> Pasang Target Pertama
+            </button>
+          </div>
+        `;
+      } else {
+        cardEl.classList.add('d-none');
+      }
+      return;
+    }
+
+    cardEl.classList.remove('d-none');
+    const spentByCat = {};
+    filteredMonthTrx.forEach(t => {
+      if (t.Tipe === 'Pengeluaran') {
+        spentByCat[t.Kategori] = (spentByCat[t.Kategori] || 0) + Number(t.Nominal || 0);
+      }
+    });
+
+    listEl.innerHTML = budgetedCats.map(c => {
+      const limit = Number(c.BudgetBulanan || 0);
+      const spent = Number(spentByCat[c.NamaDewasa] || 0);
+      const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
+      const barWidth = Math.min(pct, 100);
+      const sisa = limit - spent;
+      const label = (mode === 'Anak' && c.NamaAnak) ? c.NamaAnak : c.NamaDewasa;
+      const safeIcon = sanitizeIcon(c.Ikon, 'bi-tag-fill');
+
+      let barClass = 'bg-success';
+      let statusBadge = `<span class="text-success fw-semibold">Sisa ${formatRp(sisa)}</span>`;
+      if (pct >= 100) {
+        barClass = 'bg-danger';
+        statusBadge = `<span class="text-danger fw-semibold">Melewati ${formatRp(Math.abs(sisa))} (${pct}%)</span>`;
+      } else if (pct >= 75) {
+        barClass = 'bg-warning';
+        statusBadge = `<span class="text-warning-emphasis fw-semibold">Sisa ${formatRp(sisa)} (${pct}%)</span>`;
+      }
+
+      return `
+        <div class="p-2 rounded-3 border bg-body">
+          <div class="d-flex justify-content-between align-items-center small mb-1">
+            <span class="fw-semibold"><i class="bi ${safeIcon} text-accent me-1"></i> ${escapeHtml(label)}</span>
+            <span style="font-size:0.75rem;">${statusBadge}</span>
+          </div>
+          <div class="progress mb-1" style="height: 7px;">
+            <div class="progress-bar ${barClass}" style="width: ${barWidth}%"></div>
+          </div>
+          <div class="d-flex justify-content-between text-muted" style="font-size: 0.72rem;">
+            <span>Terpakai: <b>${formatRp(spent)}</b></span>
+            <span>Target: ${formatRp(limit)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
   function populateMemberSelectors() {
@@ -1974,6 +2255,7 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
         state.hasGemini = data.hasGemini;
         if (data.anggota && data.anggota.length) state.anggota = data.anggota;
         if (data.kategori && data.kategori.length) state.kategori = data.kategori;
+        applyLocalBudgetsFallback();
         if (data.rekening && data.rekening.length) state.rekening = data.rekening;
         state.transaksi = data.transaksi || [];
         state.tagihan = data.tagihan || [];
@@ -2051,6 +2333,8 @@ Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to
     const bar = document.getElementById('expenseRatioBar');
     bar.style.width = Math.min(expPct, 100) + '%';
     bar.className = 'progress-bar ' + (expPct > 95 ? 'bg-danger' : (expPct > 80 ? 'bg-warning' : 'bg-success'));
+
+    renderBudgetProgress(filtered);
 
     if (typeof Chart !== 'undefined') {
       const activeTheme = getActiveThemeObj();
