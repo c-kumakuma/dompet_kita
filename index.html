@@ -47,6 +47,42 @@
       color: #fff !important;
     }
 
+    /* Filter Anggota Model Kapsul (Pill) */
+    .member-pill-wrap {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0;
+    }
+    .member-pill-wrap::-webkit-scrollbar {
+      display: none;
+    }
+    .member-pill-btn {
+      flex: 1 0 auto;
+      border-radius: 999px !important;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: center;
+      border: 1px solid var(--bs-border-color);
+      background-color: var(--bs-body-bg);
+      color: var(--bs-secondary-color);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .btn-check:checked + .member-pill-btn {
+      background: var(--app-gradient) !important;
+      border-color: transparent !important;
+      color: #fff !important;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.14);
+    }
+
+    #editMemberModal {
+      z-index: 1065 !important;
+    }
+
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -242,9 +278,9 @@
       </div>
     </div>
 
-    <!-- Filter Anggota Dinamis -->
-    <div id="memberFilterWrap" class="mb-3 overflow-auto">
-      <div class="btn-group w-100" role="group" id="dynamicMemberFilters"></div>
+    <!-- Filter Anggota Dinamis (Model Pill) -->
+    <div id="memberFilterWrap" class="mb-3">
+      <div class="member-pill-wrap" role="group" id="dynamicMemberFilters"></div>
     </div>
 
     <!-- Kartu Arus Kas Bulan Ini (Dengan Gradasi Hangat) -->
@@ -449,11 +485,11 @@
   <!-- TAB 5: REKAP & RIWAYAT LENGKAP                                        -->
   <!-- ===================================================================== -->
   <div id="tab-riwayat" class="tab-content-panel d-none">
-    <div class="btn-group w-100 mb-3" role="group">
+    <div class="d-flex gap-2 mb-3" role="group">
       <input type="radio" class="btn-check" name="subHistoryView" id="sub-trx" checked onchange="toggleSubHistory('trx')">
-      <label class="btn btn-outline-accent btn-sm fw-semibold" for="sub-trx">Riwayat Transaksi</label>
+      <label class="btn btn-outline-accent btn-sm fw-semibold rounded-pill flex-fill" for="sub-trx">Riwayat Transaksi</label>
       <input type="radio" class="btn-check" name="subHistoryView" id="sub-recap" onchange="toggleSubHistory('recap')">
-      <label class="btn btn-outline-accent btn-sm fw-semibold" for="sub-recap">Rekap Tahunan</label>
+      <label class="btn btn-outline-accent btn-sm fw-semibold rounded-pill flex-fill" for="sub-recap">Rekap Tahunan</label>
     </div>
 
     <div id="panelSubTrx" class="card card-stat p-3">
@@ -1223,13 +1259,13 @@
 
     const filterHtml = [
       `<input type="radio" class="btn-check" name="filterMember" id="f-all" value="Semua" checked onchange="renderDashboard()">
-       <label class="btn btn-outline-accent btn-sm" for="f-all">Semua</label>`
+       <label class="member-pill-btn" for="f-all">Semua</label>`
     ].concat(state.anggota.map(a => {
       const safeId = escapeHtml(a.ID);
       const safeName = escapeHtml(a.Nama);
       return `
         <input type="radio" class="btn-check" name="filterMember" id="f-${safeId}" value="${safeName}" onchange="renderDashboard()">
-        <label class="btn btn-outline-accent btn-sm" for="f-${safeId}">${safeName}</label>
+        <label class="member-pill-btn" for="f-${safeId}">${safeName}</label>
       `;
     })).join('');
     document.getElementById('dynamicMemberFilters').innerHTML = filterHtml;
@@ -1283,7 +1319,18 @@
       </div>
     `).join('');
 
-    new bootstrap.Modal(document.getElementById('editMemberModal')).show();
+    const settingsEl = document.getElementById('settingsModal');
+    const settingsInstance = bootstrap.Modal.getInstance(settingsEl);
+    const editModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editMemberModal'));
+
+    if (settingsEl && settingsEl.classList.contains('show') && settingsInstance) {
+      settingsEl.addEventListener('hidden.bs.modal', () => {
+        editModal.show();
+      }, { once: true });
+      settingsInstance.hide();
+    } else {
+      editModal.show();
+    }
   }
 
   function selectAvatarOption(el, av) {
@@ -1367,7 +1414,9 @@
     const fullLink = baseUrl + '#' + hashParams.toString();
 
     navigator.clipboard.writeText(fullLink).then(() => {
-      alert(`Link aman untuk HP ${memberName} berhasil disalin!\n\nKirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to Home Screen".`);
+      alert(`Link aman untuk HP ${memberName} berhasil disalin!
+
+Kirim link ini ke WhatsApp ${memberName}, buka di browser HP, lalu pilih "Add to Home Screen".`);
     });
   }
 
@@ -2327,7 +2376,10 @@
 
     if (possibleDup) {
       const ok = confirm(
-        `Peringatan Duplikasi:\nSudah ada catatan serupa pada ${tglVal} oleh ${possibleDup.Anggota} sebesar Rp ${rawNominal.toLocaleString('id-ID')} (${katVal}).\n\nTetap simpan sebagai transaksi baru?`
+        `Peringatan Duplikasi:
+Sudah ada catatan serupa pada ${tglVal} oleh ${possibleDup.Anggota} sebesar Rp ${rawNominal.toLocaleString('id-ID')} (${katVal}).
+
+Tetap simpan sebagai transaksi baru?`
       );
       if (!ok) return;
     }
