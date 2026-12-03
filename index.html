@@ -202,6 +202,24 @@
       font-size: 1.15rem;
       font-weight: 700;
     }
+    .fab-quick-add {
+      position: fixed;
+      bottom: 76px;
+      right: max(16px, calc(50% - 254px));
+      z-index: 990;
+      border-radius: 999px;
+      padding: 11px 18px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .fab-quick-add:active {
+      transform: scale(0.95);
+    }
+    body.mode-lansia .fab-quick-add {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
@@ -618,6 +636,24 @@
   </div>
 </div>
 
+<!-- Tombol Cepat Mengambang (1-Ketuk Langsung Ketik Nominal) -->
+<button type="button" class="btn btn-accent fab-quick-add" id="fabQuickAdd" onclick="openQuickRecord()" title="Catat Cepat">
+  <i class="bi bi-plus-lg me-1"></i> Catat Cepat
+</button>
+
+<!-- Toast Konfirmasi Positif -->
+<div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" style="z-index: 1080; max-width: 540px; width: 100%;">
+  <div id="habitToast" class="toast align-items-center text-bg-success border-0 rounded-4 shadow-lg w-100" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body fw-semibold d-flex align-items-center gap-2">
+        <i class="bi bi-check-circle-fill fs-5"></i>
+        <span id="habitToastText">Catatan berhasil disimpan!</span>
+      </div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Tutup"></button>
+    </div>
+  </div>
+</div>
+
 <!-- Bottom Navigation -->
 <div class="bottom-nav">
   <div class="d-flex justify-content-around text-center">
@@ -976,6 +1012,17 @@
           </div>
         </div>
 
+        <!-- Preferensi Kebiasaan Mencatat -->
+        <div class="mb-3 pb-3 border-bottom">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="startOnRecordSwitch">
+            <label class="form-check-label small fw-semibold" for="startOnRecordSwitch">
+              Buka aplikasi langsung di layar Catat
+            </label>
+            <div class="text-muted" style="font-size:0.72rem;">Memangkas 1 langkah saat ingin cepat mencatat transaksi baru.</div>
+          </div>
+        </div>
+
         <!-- Profil Aktif Perangkat -->
         <div class="mb-3">
           <div class="d-flex justify-content-between align-items-center mb-1">
@@ -994,13 +1041,19 @@
         </div>
 
         <div class="mb-3">
-          <label class="form-label small fw-semibold">Token Rahasia Keluarga (FAMILY_TOKEN)</label>
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small fw-semibold mb-0">Token Rahasia Keluarga (FAMILY_TOKEN)</label>
+            <span class="badge bg-success-subtle text-success border border-success-subtle d-none" id="tokenSavedBadge" style="font-size:0.68rem;">
+              <i class="bi bi-shield-check"></i> Tersimpan Aman
+            </span>
+          </div>
           <div class="input-group input-group-sm">
-            <input type="password" class="form-control" id="familyTokenInput" placeholder="Sesuai Script Properties di Apps Script">
-            <button class="btn btn-outline-secondary" type="button" onclick="toggleTokenVisibility()">
+            <input type="password" class="form-control" id="familyTokenInput" placeholder="Sesuai Script Properties di Apps Script" autocomplete="off">
+            <button class="btn btn-outline-secondary" type="button" onclick="toggleTokenVisibility()" title="Lihat/Sembunyikan input token baru">
               <i class="bi bi-eye" id="tokenEyeIcon"></i>
             </button>
           </div>
+          <small class="text-muted" style="font-size:0.7rem;" id="tokenMaskHint">Kosongkan kolom ini jika tidak ingin mengganti token yang sudah tersimpan.</small>
         </div>
 
         <button type="button" class="btn btn-accent w-100 mb-3" onclick="saveSettings()">Simpan & Hubungkan</button>
@@ -1057,6 +1110,8 @@
   let CURRENT_USER_NAME = localStorage.getItem('fk_user_name') || '';
   let APP_THEME_ID = localStorage.getItem('fk_warm_theme_id') || 'terracotta';
   let HIDE_AMOUNTS = localStorage.getItem('fk_hide_amounts') === 'true';
+  let START_ON_RECORD = localStorage.getItem('fk_start_on_record') === 'true';
+  let LAST_USED_ACCOUNT = localStorage.getItem('fk_last_used_account') || '';
   let LOCAL_BUDGETS = JSON.parse(localStorage.getItem('fk_local_budgets')) || {};
   let isSyncing = false;
 
@@ -1261,13 +1316,17 @@
     }
 
     document.getElementById('apiUrlInput').value = API_URL;
-    document.getElementById('familyTokenInput').value = FAMILY_TOKEN;
+    document.getElementById('startOnRecordSwitch').checked = START_ON_RECORD;
+    syncTokenInputSecurityState();
 
     if (API_URL) {
       await loadData();
     }
 
     initUserSession();
+    if (START_ON_RECORD && CURRENT_USER_NAME && state.anggota.some(a => a.Nama.toLowerCase() === CURRENT_USER_NAME.toLowerCase())) {
+      openQuickRecord(false);
+    }
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -1813,7 +1872,11 @@
         }).join('')
       : '<option value="Dompet Tunai">Dompet Tunai</option>';
 
-    document.getElementById('inputRekening').innerHTML = optionsHtml;
+    const inputRekEl = document.getElementById('inputRekening');
+    inputRekEl.innerHTML = optionsHtml;
+    if (LAST_USED_ACCOUNT && accs.some(a => a.NamaRekening === LAST_USED_ACCOUNT)) {
+      inputRekEl.value = LAST_USED_ACCOUNT;
+    }
     const payBillSelect = document.getElementById('payBillAccountSelect');
     if (payBillSelect) payBillSelect.innerHTML = optionsHtml;
     const tfFrom = document.getElementById('tfFromAccount');
@@ -2621,8 +2684,7 @@
           t.Catatan || ''
         ].map(csvEscape).join(','))
       ];
-      const blob = new Blob(['﻿' + lines.join('
-')], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       triggerFileDownload(blob, `Dompet_Keluarga_${safeTag}_${dateStamp}.csv`);
     } else {
       const xmlEscape = val => String(val ?? '')
@@ -3226,6 +3288,9 @@
         renderAll();
       }
 
+      LAST_USED_ACCOUNT = newTrx.Rekening;
+      localStorage.setItem('fk_last_used_account', LAST_USED_ACCOUNT);
+
       document.getElementById('trxForm').reset();
       document.getElementById('inputNominalRaw').value = '';
       document.getElementById('inputTanggal').valueAsDate = new Date();
@@ -3233,6 +3298,7 @@
       renderCategoryCards();
       populateAccountDropdowns();
       switchTab('dashboard');
+      showHabitToast(newTrx);
     } finally {
       btn.disabled = false;
       btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Simpan Catatan';
@@ -3361,15 +3427,73 @@
     }
   }
 
+  function syncTokenInputSecurityState() {
+    const input = document.getElementById('familyTokenInput');
+    const badge = document.getElementById('tokenSavedBadge');
+    const hint = document.getElementById('tokenMaskHint');
+    if (!input) return;
+    input.value = '';
+    input.type = 'password';
+    const eyeIcon = document.getElementById('tokenEyeIcon');
+    if (eyeIcon) eyeIcon.className = 'bi bi-eye';
+
+    if (FAMILY_TOKEN) {
+      input.placeholder = '•••••••••••• (Token sudah tersimpan)';
+      if (badge) badge.classList.remove('d-none');
+      if (hint) hint.textContent = 'Demi keamanan perangkat bersama, token tersimpan disembunyikan. Isi hanya jika ingin mengganti.';
+    } else {
+      input.placeholder = 'Sesuai Script Properties di Apps Script';
+      if (badge) badge.classList.add('d-none');
+      if (hint) hint.textContent = 'Masukkan Token Rahasia Keluarga sesuai pengaturan Apps Script.';
+    }
+  }
+
+  function openQuickRecord(autoFocus = true) {
+    switchTab('catat');
+    if (autoFocus) {
+      setTimeout(() => {
+        const nomInput = document.getElementById('inputNominalDisplay');
+        if (nomInput) nomInput.focus();
+      }, 150);
+    }
+  }
+
+  function showHabitToast(trx) {
+    const toastEl = document.getElementById('habitToast');
+    const textEl = document.getElementById('habitToastText');
+    if (!toastEl || !textEl) return;
+
+    const profile = getActiveProfile();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayCount = state.transaksi.filter(t =>
+      t.Anggota === profile.Nama &&
+      String(t.Tanggal).slice(0, 10) === todayStr &&
+      t.Tipe !== 'Transfer'
+    ).length;
+
+    const verb = trx.Tipe === 'Pemasukan' ? 'Pemasukan' : (trx.Tipe === 'Investasi' ? 'Investasi' : 'Catatan');
+    const streakNote = todayCount > 1 ? ` • Catatan ke-${todayCount} hari ini!` : ' • Kebiasaan bagus!';
+    textEl.textContent = `${verb} ${formatRp(trx.Nominal)} tersimpan${streakNote}`;
+
+    const toast = bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3200 });
+    toast.show();
+  }
+
   function saveSettings() {
     API_URL = document.getElementById('apiUrlInput').value.trim();
-    FAMILY_TOKEN = document.getElementById('familyTokenInput').value.trim();
+    const typedToken = document.getElementById('familyTokenInput').value.trim();
+    if (typedToken) {
+      FAMILY_TOKEN = typedToken;
+      localStorage.setItem('fk_family_token', FAMILY_TOKEN);
+    }
     CURRENT_USER_NAME = document.getElementById('deviceOwnerSelect').value;
+    START_ON_RECORD = document.getElementById('startOnRecordSwitch').checked;
 
     localStorage.setItem('fk_api_url', API_URL);
-    localStorage.setItem('fk_family_token', FAMILY_TOKEN);
     localStorage.setItem('fk_user_name', CURRENT_USER_NAME);
+    localStorage.setItem('fk_start_on_record', String(START_ON_RECORD));
 
+    syncTokenInputSecurityState();
     bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
     if (API_URL) loadData();
     else {
@@ -3391,6 +3515,8 @@
     document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
     document.getElementById('tab-' + tabName).classList.remove('d-none');
     document.getElementById('nav-' + tabName).classList.add('active');
+    const fab = document.getElementById('fabQuickAdd');
+    if (fab) fab.classList.toggle('d-none', tabName === 'catat');
     if (tabName === 'rekening') renderAccounts();
   }
 
