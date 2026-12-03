@@ -564,9 +564,14 @@
 
     <div id="panelSubRecap" class="d-none">
       <div class="card card-stat p-3 mb-3">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
           <h6 class="fw-bold mb-0">Rekap Tahunan</h6>
-          <select class="form-select form-select-sm w-auto fw-bold" id="rekapYearSelect" onchange="renderRecap()"></select>
+          <div class="d-flex align-items-center gap-1">
+            <select class="form-select form-select-sm w-auto fw-bold" id="rekapYearSelect" onchange="renderRecap()"></select>
+            <button type="button" class="btn btn-sm btn-accent rounded-pill px-2 fw-semibold text-nowrap" onclick="exportLhkAnnualReport()" title="Unduh Kertas Kerja LHK Tahun Terpilih">
+              <i class="bi bi-file-earmark-spreadsheet-fill"></i> Rekap LHK
+            </button>
+          </div>
         </div>
         <div class="row g-2 text-center mb-3">
           <div class="col-4">
@@ -2799,6 +2804,236 @@
         }
       });
     }
+  }
+
+  function exportLhkAnnualReport() {
+    const selectedYear = document.getElementById('rekapYearSelect')?.value || new Date().getFullYear().toString();
+    const cutoffDate = `${selectedYear}-12-31`;
+    const visibleAccs = getVisibleAccounts();
+    const visibleTrx = getVisibleTransactions();
+
+    const xmlEscape = val => String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    // 1. Hitung posisi saldo per 31 Desember tahun terpilih untuk setiap rekening/e-wallet/investasi/CC
+    const accountPositions = visibleAccs.map(acc => {
+      const initBal = Number(acc.SaldoAwal || 0);
+      const accNameLow = String(acc.NamaRekening).toLowerCase();
+      let delta = 0;
+
+      state.transaksi.forEach(t => {
+        const tgl = String(t.Tanggal).slice(0, 10);
+        if (tgl > cutoffDate) return;
+
+        const rekAsal = String(t.Rekening || 'Dompet Tunai').toLowerCase();
+        const rekTujuan = String(t.RekeningTujuan || '').toLowerCase();
+        const nom = Number(t.Nominal || 0);
+
+        if (t.Tipe === 'Transfer') {
+          if (rekAsal === accNameLow) {
+            if (acc.Jenis === 'Kartu Kredit') delta += nom;
+            else delta -= nom;
+          }
+          if (rekTujuan === accNameLow) {
+            if (acc.Jenis === 'Kartu Kredit') delta -= nom;
+            else delta += nom;
+          }
+        } else {
+          if (rekAsal === accNameLow) {
+            if (acc.Jenis === 'Kartu Kredit') {
+              if (t.Tipe === 'Pengeluaran') delta += nom;
+              else if (t.Tipe === 'Pemasukan') delta -= nom;
+            } else {
+              if (t.Tipe === 'Pemasukan' || t.Tipe === 'Investasi') delta += nom;
+              else delta -= nom;
+            }
+          }
+        }
+      });
+
+      const closingBal = initBal + delta;
+      let posLhk = 'Kas & Setara Kas';
+      if (acc.Jenis === 'Investasi') posLhk = 'Surat Berharga / Investasi';
+      else if (acc.Jenis === 'Kartu Kredit') posLhk = 'Utang / Kewajiban (Kartu Kredit)';
+
+      return {
+        posLhk,
+        jenis: acc.Jenis || '',
+        nama: acc.NamaRekening || '',
+        nomor: acc.NomorRekening || '-',
+        pemilik: acc.Pemilik || '',
+        saldoAkhir: closingBal
+      };
+    });
+
+    const sortOrder = {
+      'Kas & Setara Kas': 1,
+      'Surat Berharga / Investasi': 2,
+      'Utang / Kewajiban (Kartu Kredit)': 3
+    };
+    accountPositions.sort((a, b) => (sortOrder[a.posLhk] || 9) - (sortOrder[b.posLhk] || 9));
+
+    let totalKas = 0, totalInvestAset = 0, totalUtangCC = 0;
+    accountPositions.forEach(a => {
+      if (a.posLhk === 'Kas & Setara Kas') totalKas += a.saldoAkhir;
+      else if (a.posLhk === 'Surat Berharga / Investasi') totalInvestAset += a.saldoAkhir;
+      else if (a.posLhk === 'Utang / Kewajiban (Kartu Kredit)') totalUtangCC += Math.max(a.saldoAkhir, 0);
+    });
+
+    // 2. Hitung ringkasan penerimaan, pengeluaran & penempatan investasi per kategori selama tahun terpilih
+    const incomeByCat = {};
+    const expenseByCat = {};
+    const investByCat = {};
+    let totalMasukYr = 0, totalKeluarYr = 0, totalInvestYr = 0;
+
+    visibleTrx.forEach(t => {
+      if (t.Tipe === 'Transfer') return;
+      const tgl = String(t.Tanggal);
+      if (!tgl.startsWith(selectedYear)) return;
+
+      const nom = Number(t.Nominal || 0);
+      const kat = t.Kategori || 'Lainnya';
+      if (t.Tipe === 'Pemasukan') {
+        incomeByCat[kat] = (incomeByCat[kat] || 0) + nom;
+        totalMasukYr += nom;
+      } else if (t.Tipe === 'Investasi') {
+        investByCat[kat] = (investByCat[kat] || 0) + nom;
+        totalInvestYr += nom;
+      } else {
+        expenseByCat[kat] = (expenseByCat[kat] || 0) + nom;
+        totalKeluarYr += nom;
+      }
+    });
+
+    const renderCatRows = (mapObj, emptyLabel) => {
+      const entries = Object.entries(mapObj).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        return `<tr><td colspan="2" style="color:#6c757d;">${xmlEscape(emptyLabel)}</td><td style="mso-number-format:'#,##0';">0</td></tr>`;
+      }
+      return entries.map(([cat, val]) => `
+        <tr>
+          <td colspan="2">${xmlEscape(cat)}</td>
+          <td style="mso-number-format:'#,##0';">${val}</td>
+        </tr>
+      `).join('');
+    };
+
+    const accRowsHtml = accountPositions.length
+      ? accountPositions.map(a => `
+          <tr>
+            <td>${xmlEscape(a.posLhk)}</td>
+            <td>${xmlEscape(a.jenis)}</td>
+            <td>${xmlEscape(a.nama)}</td>
+            <td style="mso-number-format:'\@';">${xmlEscape(a.nomor)}</td>
+            <td>${xmlEscape(a.pemilik)}</td>
+            <td style="mso-number-format:'#,##0';">${a.saldoAkhir}</td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="6" style="color:#6c757d;">Belum ada rekening atau akun terdaftar</td></tr>`;
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const excelHtml = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office"
+            xmlns:x="urn:schemas-microsoft-com:office:excel"
+            xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="UTF-8"></head>
+      <body>
+        <table border="1">
+          <thead>
+            <tr>
+              <th colspan="6" style="background-color:#2b2d42;color:#ffffff;font-size:14px;text-align:left;">
+                KERTAS KERJA PENDUKUNG LAPORAN HARTA KEKAYAAN (LHK) — TAHUN ${xmlEscape(selectedYear)}
+              </th>
+            </tr>
+            <tr>
+              <td colspan="6" style="background-color:#edf2f4;font-style:italic;">
+                Posisi Saldo Akun per 31 Desember ${xmlEscape(selectedYear)} &amp; Rekap Arus Kas Tahunan (Diekspor ${xmlEscape(dateStamp)})
+              </td>
+            </tr>
+            <tr><td colspan="6"></td></tr>
+            <tr>
+              <th colspan="6" style="background-color:#c84b31;color:#ffffff;text-align:left;">
+                BAGIAN A. POSISI HARTA LIKUID, INVESTASI &amp; KEWAJIBAN (PER 31 DESEMBER ${xmlEscape(selectedYear)})
+              </th>
+            </tr>
+            <tr style="background-color:#f8f9fa;font-weight:bold;">
+              <th>Kelompok LHK</th>
+              <th>Jenis Akun</th>
+              <th>Nama Bank / E-Wallet / Instrumen</th>
+              <th>Nomor Rekening / ID</th>
+              <th>Pemilik</th>
+              <th>Saldo Posisi 31 Des ${xmlEscape(selectedYear)} (Rp)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${accRowsHtml}
+            <tr style="font-weight:bold;background-color:#e8f5e9;">
+              <td colspan="5">Subtotal Kas &amp; Setara Kas (Tabungan, Tunai &amp; Dompet Digital)</td>
+              <td style="mso-number-format:'#,##0';">${totalKas}</td>
+            </tr>
+            <tr style="font-weight:bold;background-color:#ede7f6;">
+              <td colspan="5">Subtotal Surat Berharga / Portofolio Investasi</td>
+              <td style="mso-number-format:'#,##0';">${totalInvestAset}</td>
+            </tr>
+            <tr style="font-weight:bold;background-color:#ffebee;">
+              <td colspan="5">Subtotal Utang / Kewajiban Kartu Kredit</td>
+              <td style="mso-number-format:'#,##0';">${totalUtangCC}</td>
+            </tr>
+            <tr style="font-weight:bold;background-color:#fff3cd;">
+              <td colspan="5">Net Aset Keuangan Tercatat (Kas + Investasi - Tagihan CC)</td>
+              <td style="mso-number-format:'#,##0';">${(totalKas + totalInvestAset) - totalUtangCC}</td>
+            </tr>
+            <tr><td colspan="6"></td></tr>
+            <tr>
+              <th colspan="3" style="background-color:#c84b31;color:#ffffff;text-align:left;">
+                BAGIAN B. REKAP PENERIMAAN &amp; PENGELUARAN TAHUN ${xmlEscape(selectedYear)}
+              </th>
+              <td colspan="3" style="border:none;"></td>
+            </tr>
+            <tr style="background-color:#f8f9fa;font-weight:bold;">
+              <th colspan="2">Pos / Kategori</th>
+              <th>Total Setahun (Rp)</th>
+              <td colspan="3" style="border:none;"></td>
+            </tr>
+            <tr>
+              <td colspan="3" style="font-weight:bold;background-color:#e8f5e9;">1. Rincian Penerimaan / Penghasilan</td>
+            </tr>
+            ${renderCatRows(incomeByCat, 'Belum ada catatan pemasukan')}
+            <tr style="font-weight:bold;background-color:#e8f5e9;">
+              <td colspan="2">TOTAL PENERIMAAN TAHUN ${xmlEscape(selectedYear)}</td>
+              <td style="mso-number-format:'#,##0';">${totalMasukYr}</td>
+            </tr>
+            <tr>
+              <td colspan="3" style="font-weight:bold;background-color:#ffebee;">2. Rincian Pengeluaran (Termasuk Pajak &amp; Retribusi)</td>
+            </tr>
+            ${renderCatRows(expenseByCat, 'Belum ada catatan pengeluaran')}
+            <tr style="font-weight:bold;background-color:#ffebee;">
+              <td colspan="2">TOTAL PENGELUARAN TAHUN ${xmlEscape(selectedYear)}</td>
+              <td style="mso-number-format:'#,##0';">${totalKeluarYr}</td>
+            </tr>
+            <tr>
+              <td colspan="3" style="font-weight:bold;background-color:#ede7f6;">3. Rincian Penempatan Investasi / Tabungan</td>
+            </tr>
+            ${renderCatRows(investByCat, 'Belum ada penempatan investasi')}
+            <tr style="font-weight:bold;background-color:#ede7f6;">
+              <td colspan="2">TOTAL PENEMPATAN INVESTASI TAHUN ${xmlEscape(selectedYear)}</td>
+              <td style="mso-number-format:'#,##0';">${totalInvestYr}</td>
+            </tr>
+            <tr style="font-weight:bold;background-color:#fff3cd;">
+              <td colspan="2">SURPLUS / (DEFISIT) ARUS KAS BERSIH TAHUN ${xmlEscape(selectedYear)}</td>
+              <td style="mso-number-format:'#,##0';">${totalMasukYr - totalKeluarYr - totalInvestYr}</td>
+            </tr>
+          </tbody>
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob([excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    triggerFileDownload(blob, `Rekap_LHK_Tahun_${selectedYear}_${dateStamp}.xls`);
   }
 
   function renderBills() {
