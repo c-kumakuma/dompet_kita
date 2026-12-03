@@ -308,7 +308,7 @@
       </div>
     </div>
 
-    <!-- Indikator Kesehatan Arus Kas -->
+    <!-- Indikator Kesehatan Arus Kas & Perbandingan Bulan Lalu -->
     <div id="healthBarCard" class="card card-stat p-3 mb-3">
       <div class="d-flex justify-content-between small mb-1">
         <span class="fw-semibold">Rasio Pengeluaran</span>
@@ -317,9 +317,18 @@
       <div class="progress mb-2" style="height: 8px;">
         <div id="expenseRatioBar" class="progress-bar bg-success" style="width: 0%"></div>
       </div>
-      <div class="d-flex justify-content-between small text-muted">
+      <div class="d-flex justify-content-between small text-muted pb-2 border-bottom">
         <span>Porsi Investasi (Saving Rate)</span>
         <span id="investRatioText" class="fw-semibold text-invest">0%</span>
+      </div>
+      <div class="pt-2 d-flex justify-content-between align-items-center small">
+        <div>
+          <span class="text-muted d-block" style="font-size:0.72rem;" id="momLabel">Pengeluaran vs Bulan Lalu</span>
+          <span class="fw-semibold" id="momPrevAmountText">Bulan lalu: Rp 0</span>
+        </div>
+        <div class="text-end" id="momDeltaBadgeWrap">
+          <span class="badge bg-secondary-subtle text-secondary rounded-pill">Belum ada data bulan lalu</span>
+        </div>
       </div>
     </div>
 
@@ -514,9 +523,42 @@
 
     <div id="panelSubTrx" class="card card-stat p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <h6 class="fw-bold mb-0">Semua Transaksi</h6>
-        <small class="text-muted" style="font-size:0.72rem;">Ketuk ikon sampah untuk koreksi</small>
+        <div>
+          <h6 class="fw-bold mb-0">Semua Transaksi</h6>
+          <small class="text-muted" style="font-size:0.72rem;" id="historyCountLabel">Menampilkan 0 transaksi</small>
+        </div>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-accent rounded-pill px-2 fw-semibold" onclick="exportHistoryData('csv')" title="Unduh CSV">
+            <i class="bi bi-filetype-csv"></i> CSV
+          </button>
+          <button class="btn btn-sm btn-accent rounded-pill px-2 fw-semibold" onclick="exportHistoryData('xlsx')" title="Unduh Excel">
+            <i class="bi bi-file-earmark-excel-fill"></i> Excel
+          </button>
+        </div>
       </div>
+
+      <!-- Filter Rekening / E-Wallet, Kategori & Bulan -->
+      <div class="row g-2 mb-3 pt-2 border-top">
+        <div class="col-6">
+          <select class="form-select form-select-sm" id="histFilterAccount" onchange="renderHistory()">
+            <option value="Semua">Semua Rekening / E-Wallet</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <select class="form-select form-select-sm" id="histFilterCategory" onchange="renderHistory()">
+            <option value="Semua">Semua Kategori</option>
+          </select>
+        </div>
+        <div class="col-7">
+          <input type="month" class="form-control form-control-sm" id="histFilterMonth" onchange="renderHistory()" title="Filter Bulan">
+        </div>
+        <div class="col-5">
+          <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="resetHistoryFilters()">
+            <i class="bi bi-arrow-counterclockwise"></i> Reset Filter
+          </button>
+        </div>
+      </div>
+
       <div id="fullHistoryList" class="list-group list-group-flush"></div>
     </div>
 
@@ -2359,6 +2401,47 @@
     bar.style.width = Math.min(expPct, 100) + '%';
     bar.className = 'progress-bar ' + (expPct > 95 ? 'bg-danger' : (expPct > 80 ? 'bg-warning' : 'bg-success'));
 
+    // Perbandingan Pengeluaran Bulan Ini vs Bulan Lalu
+    const prevMonthKey = getPreviousMonthKey();
+    const prevMonthLabel = new Date(prevMonthKey + '-01').toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+    let prevKeluar = 0;
+    visibleTrx.forEach(t => {
+      if (t.Tipe === 'Pengeluaran' && String(t.Tanggal).slice(0, 7) === prevMonthKey) {
+        const matchMember = memberFilter === 'Semua' || t.Anggota === memberFilter;
+        if (matchMember) prevKeluar += Number(t.Nominal || 0);
+      }
+    });
+
+    document.getElementById('momLabel').textContent = `Pengeluaran vs ${prevMonthLabel}`;
+    document.getElementById('momPrevAmountText').textContent = `${prevMonthLabel}: ${formatRp(prevKeluar)}`;
+    const momBadgeWrap = document.getElementById('momDeltaBadgeWrap');
+
+    if (prevKeluar === 0 && keluar === 0) {
+      momBadgeWrap.innerHTML = `<span class="badge bg-secondary-subtle text-secondary rounded-pill">Belum ada pengeluaran</span>`;
+    } else if (prevKeluar === 0 && keluar > 0) {
+      momBadgeWrap.innerHTML = `<span class="badge bg-info-subtle text-info-emphasis rounded-pill">Bulan pertama tercatat</span>`;
+    } else {
+      const diff = keluar - prevKeluar;
+      const pctChange = Math.round((diff / prevKeluar) * 100);
+      if (diff < 0) {
+        momBadgeWrap.innerHTML = `
+          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
+            <i class="bi bi-arrow-down-right"></i> Lebih hemat ${Math.abs(pctChange)}%
+          </span>
+          <div class="text-success fw-semibold" style="font-size:0.7rem;">-${formatRp(Math.abs(diff))}</div>
+        `;
+      } else if (diff > 0) {
+        momBadgeWrap.innerHTML = `
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill">
+            <i class="bi bi-arrow-up-right"></i> Naik ${pctChange}%
+          </span>
+          <div class="text-danger fw-semibold" style="font-size:0.7rem;">+${formatRp(diff)}</div>
+        `;
+      } else {
+        momBadgeWrap.innerHTML = `<span class="badge bg-secondary-subtle text-secondary rounded-pill">Sama persis (0%)</span>`;
+      }
+    }
+
     renderBudgetProgress(filtered);
 
     if (typeof Chart !== 'undefined') {
@@ -2434,11 +2517,185 @@
     `;
   }
 
+  function populateHistoryFilters() {
+    const accSelect = document.getElementById('histFilterAccount');
+    const catSelect = document.getElementById('histFilterCategory');
+    if (!accSelect || !catSelect) return;
+
+    const prevAcc = accSelect.value || 'Semua';
+    const prevCat = catSelect.value || 'Semua';
+
+    const visibleAccs = getVisibleAccounts();
+    const accNames = new Set(visibleAccs.map(a => a.NamaRekening));
+    getVisibleTransactions().forEach(t => {
+      if (t.Rekening) accNames.add(t.Rekening);
+      if (t.RekeningTujuan) accNames.add(t.RekeningTujuan);
+    });
+
+    accSelect.innerHTML = `<option value="Semua">Semua Rekening / E-Wallet</option>` +
+      Array.from(accNames).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    if (Array.from(accNames).includes(prevAcc)) accSelect.value = prevAcc;
+
+    const profile = getActiveProfile();
+    const isChild = profile.ModeUsia === 'Anak';
+    const catOptions = state.kategori.map(c => {
+      const label = isChild ? (c.NamaAnak || c.NamaDewasa) : c.NamaDewasa;
+      return `<option value="${escapeHtml(c.NamaDewasa)}">${escapeHtml(label)} (${escapeHtml(c.Tipe)})</option>`;
+    });
+    catOptions.push(`<option value="Transfer Antar Rekening">Transfer / Top Up E-Wallet</option>`);
+
+    catSelect.innerHTML = `<option value="Semua">Semua Kategori</option>` + catOptions.join('');
+    const validCats = new Set(state.kategori.map(c => c.NamaDewasa).concat(['Transfer Antar Rekening']));
+    if (validCats.has(prevCat)) catSelect.value = prevCat;
+  }
+
+  function getFilteredHistoryTransactions() {
+    const accFilter = document.getElementById('histFilterAccount')?.value || 'Semua';
+    const catFilter = document.getElementById('histFilterCategory')?.value || 'Semua';
+    const monthFilter = document.getElementById('histFilterMonth')?.value || '';
+
+    return getVisibleTransactions().filter(t => {
+      const matchAcc = accFilter === 'Semua' ||
+        String(t.Rekening || '') === accFilter ||
+        String(t.RekeningTujuan || '') === accFilter;
+      const matchCat = catFilter === 'Semua' || String(t.Kategori || '') === catFilter;
+      const matchMonth = !monthFilter || String(t.Tanggal).slice(0, 7) === monthFilter;
+      return matchAcc && matchCat && matchMonth;
+    });
+  }
+
+  function resetHistoryFilters() {
+    const accSelect = document.getElementById('histFilterAccount');
+    const catSelect = document.getElementById('histFilterCategory');
+    const monthInput = document.getElementById('histFilterMonth');
+    if (accSelect) accSelect.value = 'Semua';
+    if (catSelect) catSelect.value = 'Semua';
+    if (monthInput) monthInput.value = '';
+    renderHistory();
+  }
+
   function renderHistory() {
-    const sorted = [...getVisibleTransactions()].reverse();
+    populateHistoryFilters();
+    const filtered = getFilteredHistoryTransactions();
+    const sorted = [...filtered].reverse();
+    const countLabel = document.getElementById('historyCountLabel');
+    if (countLabel) {
+      countLabel.textContent = `Menampilkan ${sorted.length} transaksi`;
+    }
     document.getElementById('fullHistoryList').innerHTML = sorted.length
       ? sorted.map(t => renderTrxItem(t, true)).join('')
-      : '<p class="text-muted small text-center my-3">Belum ada riwayat transaksi.</p>';
+      : '<p class="text-muted small text-center my-3">Tidak ada transaksi yang sesuai filter.</p>';
+  }
+
+  function exportHistoryData(format) {
+    const rows = getFilteredHistoryTransactions();
+    if (!rows.length) {
+      return alert('Tidak ada data transaksi yang bisa diekspor.');
+    }
+
+    const accFilter = document.getElementById('histFilterAccount')?.value || 'Semua';
+    const catFilter = document.getElementById('histFilterCategory')?.value || 'Semua';
+    const monthFilter = document.getElementById('histFilterMonth')?.value || 'Semua-Periode';
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const safeTag = `${monthFilter}_${accFilter}_${catFilter}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    const headers = ['Tanggal', 'Anggota', 'Tipe', 'Kategori', 'Nominal', 'Rekening Asal', 'Rekening Tujuan', 'Catatan'];
+
+    if (format === 'csv') {
+      const csvEscape = val => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const lines = [
+        headers.map(csvEscape).join(','),
+        ...rows.map(t => [
+          String(t.Tanggal).slice(0, 10),
+          t.Anggota || '',
+          t.Tipe || '',
+          t.Kategori || '',
+          Number(t.Nominal || 0),
+          t.Rekening || '',
+          t.RekeningTujuan || '',
+          t.Catatan || ''
+        ].map(csvEscape).join(','))
+      ];
+      const blob = new Blob(['﻿' + lines.join('
+')], { type: 'text/csv;charset=utf-8;' });
+      triggerFileDownload(blob, `Dompet_Keluarga_${safeTag}_${dateStamp}.csv`);
+    } else {
+      const xmlEscape = val => String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      let totalMasuk = 0, totalKeluar = 0, totalInvest = 0;
+      rows.forEach(t => {
+        const nom = Number(t.Nominal || 0);
+        if (t.Tipe === 'Pemasukan') totalMasuk += nom;
+        else if (t.Tipe === 'Pengeluaran') totalKeluar += nom;
+        else if (t.Tipe === 'Investasi') totalInvest += nom;
+      });
+
+      const tableRowsHtml = rows.map(t => `
+        <tr>
+          <td>${xmlEscape(String(t.Tanggal).slice(0, 10))}</td>
+          <td>${xmlEscape(t.Anggota || '')}</td>
+          <td>${xmlEscape(t.Tipe || '')}</td>
+          <td>${xmlEscape(t.Kategori || '')}</td>
+          <td style="mso-number-format:'#,##0';">${Number(t.Nominal || 0)}</td>
+          <td>${xmlEscape(t.Rekening || '')}</td>
+          <td>${xmlEscape(t.RekeningTujuan || '')}</td>
+          <td>${xmlEscape(t.Catatan || '')}</td>
+        </tr>
+      `).join('');
+
+      const excelHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:x="urn:schemas-microsoft-com:office:excel"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8"></head>
+        <body>
+          <table border="1">
+            <thead>
+              <tr style="background-color:#c84b31;color:#ffffff;font-weight:bold;">
+                ${headers.map(h => `<th>${xmlEscape(h)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRowsHtml}
+              <tr><td colspan="8"></td></tr>
+              <tr style="font-weight:bold;background-color:#f8f9fa;">
+                <td colspan="4">Total Pemasukan</td>
+                <td style="mso-number-format:'#,##0';">${totalMasuk}</td>
+                <td colspan="3"></td>
+              </tr>
+              <tr style="font-weight:bold;background-color:#f8f9fa;">
+                <td colspan="4">Total Pengeluaran</td>
+                <td style="mso-number-format:'#,##0';">${totalKeluar}</td>
+                <td colspan="3"></td>
+              </tr>
+              <tr style="font-weight:bold;background-color:#f8f9fa;">
+                <td colspan="4">Total Investasi</td>
+                <td style="mso-number-format:'#,##0';">${totalInvest}</td>
+                <td colspan="3"></td>
+              </tr>
+            </tbody>
+          </table>
+        </body>
+        </html>
+      `;
+      const blob = new Blob([excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      triggerFileDownload(blob, `Dompet_Keluarga_${safeTag}_${dateStamp}.xls`);
+    }
+  }
+
+  function triggerFileDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 
   function toggleSubHistory(view) {
