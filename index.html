@@ -296,6 +296,29 @@
       </div>
     </div>
 
+    <!-- Panduan Urutan Setup Awal (Tampil otomatis jika rekening masih bawaan & saldo awal 0) -->
+    <div id="accountSetupGuideCard" class="card card-stat border border-warning bg-warning-subtle p-3 mb-3 d-none">
+      <div class="d-flex align-items-start gap-2">
+        <i class="bi bi-bank2 text-accent fs-4 mt-1"></i>
+        <div class="flex-grow-1">
+          <div class="fw-bold small mb-1">Langkah Pertama: Atur Rekening &amp; Saldo Awal</div>
+          <p class="small text-muted mb-2" style="font-size:0.78rem;">
+            Agar mutasi bank, dompet digital, dan investasi tidak tercampur di akun bawaan, ikuti urutan berikut sebelum mencatat transaksi:
+          </p>
+          <ol class="small ps-3 mb-2" style="font-size:0.76rem;">
+            <li><b>Daftarkan Rekening &amp; Saldo Awal</b> (Bank, E-Wallet, Investasi, Kartu Kredit).</li>
+            <li><b>Sesuaikan Profil Anggota</b> (Dewasa, Anak, atau Lansia).</li>
+            <li><b>Mulai Catat Arus Kas</b> harian sesuai sumber rekeningnya.</li>
+          </ol>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-accent fw-semibold rounded-pill px-3" onclick="goToAccountSetup()">
+              <i class="bi bi-plus-circle me-1"></i> Atur Rekening Sekarang
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Filter Anggota Dinamis (Model Pill) -->
     <div id="memberFilterWrap" class="mb-3">
       <div class="member-pill-wrap" role="group" id="dynamicMemberFilters"></div>
@@ -398,6 +421,18 @@
       <div id="scanStatusBox" class="alert alert-info py-2 px-3 small d-none mb-3">
         <span class="spinner-border spinner-border-sm me-2"></span>
         <span id="scanStatusText">Membaca struk dengan AI...</span>
+      </div>
+
+      <div id="recordAccountWarnBox" class="alert alert-warning py-2 px-3 small d-none mb-3">
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            <b>Rekening belum diatur:</b> Saldo awal masih Rp 0. Sebaiknya daftarkan rekening dulu agar transaksi tidak masuk ke akun sementara.
+          </div>
+          <button type="button" class="btn btn-sm btn-warning fw-semibold text-nowrap" onclick="goToAccountSetup()">
+            Atur Dulu
+          </button>
+        </div>
       </div>
 
       <form id="trxForm" onsubmit="submitTrx(event)">
@@ -2409,7 +2444,33 @@
     }
   }
 
+  function isInitialAccountSetupNeeded() {
+    const profile = getActiveProfile();
+    if (!profile || profile.Peran !== 'Admin') return false;
+    const defaultIds = new Set(['ACC-1', 'ACC-2', 'ACC-3']);
+    const onlyDefaultAccs = state.rekening.length > 0 && state.rekening.every(a => defaultIds.has(String(a.ID)));
+    const allZeroInit = state.rekening.every(a => Number(a.SaldoAwal || 0) === 0);
+    return onlyDefaultAccs && allZeroInit;
+  }
+
+  function updateAccountSetupGuides() {
+    const needed = isInitialAccountSetupNeeded();
+    const dashGuide = document.getElementById('accountSetupGuideCard');
+    const recordWarn = document.getElementById('recordAccountWarnBox');
+    if (dashGuide) dashGuide.classList.toggle('d-none', !needed);
+    if (recordWarn) recordWarn.classList.toggle('d-none', !needed);
+  }
+
+  function goToAccountSetup() {
+    switchTab('rekening');
+    setTimeout(() => {
+      const modalEl = document.getElementById('addAccountModal');
+      if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }, 180);
+  }
+
   function renderAll() {
+    updateAccountSetupGuides();
     renderAccounts();
     renderDashboard();
     renderBills();
