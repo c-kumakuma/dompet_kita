@@ -2485,6 +2485,21 @@
     renderHistory();
   }
 
+  function cariDuplikatTransaksi(notif, listTransaksi) {
+    const nominalNotif = Number(notif.Nominal || 0);
+    if (!nominalNotif) return null;
+    const tglNotif = String(notif.Timestamp || '').slice(0, 10);
+    const msNotif = tglNotif ? new Date(tglNotif).getTime() : 0;
+
+    return (listTransaksi || []).find(t => {
+      if (Number(t.Nominal) !== nominalNotif) return false;
+      if (!msNotif || !t.Tanggal) return true;
+      const msTrx = new Date(String(t.Tanggal).slice(0, 10)).getTime();
+      const selisihHari = Math.abs(msNotif - msTrx) / (1000 * 60 * 60 * 24);
+      return selisihHari <= 2;
+    }) || null;
+  }
+
   function renderInboxNotif() {
     const profile = getActiveProfile();
     const card = document.getElementById('inboxNotifCard');
@@ -2498,20 +2513,36 @@
       return;
     }
 
+    const sorted = [...items].sort((a, b) =>
+      String(b.Timestamp || '').localeCompare(String(a.Timestamp || ''))
+    );
+
     card.classList.remove('d-none');
-    countEl.textContent = items.length;
-    listEl.innerHTML = items.slice(0, 5).map(n => {
+    countEl.textContent = sorted.length;
+    listEl.innerHTML = sorted.slice(0, 10).map(n => {
       const safeId = escapeHtml(n.ID);
       const safeApp = escapeHtml(n.Sumber || 'Notifikasi');
+      const safeTime = escapeHtml(n.Timestamp || '');
       const safeText = escapeHtml(n.TeksAsli || n.Judul || '');
       const nom = Number(n.Nominal || 0);
+      const dup = cariDuplikatTransaksi(n, state.transaksi);
+
       return `
         <div class="p-2 rounded-3 bg-body border small">
           <div class="d-flex justify-content-between align-items-start gap-2">
-            <div>
-              <span class="badge bg-secondary-subtle text-body mb-1">${safeApp}</span>
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                <span class="badge bg-secondary-subtle text-body">${safeApp}</span>
+                ${safeTime ? `<span class="badge bg-light text-muted border fw-normal">${safeTime}</span>` : ''}
+              </div>
               <div class="fw-bold text-accent">${formatRp(nom)}</div>
               <div class="text-muted" style="font-size:0.72rem;">${safeText.slice(0, 90)}</div>
+              ${dup ? `
+                <div class="alert alert-warning py-1 px-2 mt-1 mb-0" style="font-size:0.72rem;">
+                  <i class="bi bi-exclamation-triangle-fill"></i>
+                  <b>Mungkin sudah dicatat:</b> ${escapeHtml(String(dup.Tanggal || '').slice(0, 10))} • ${escapeHtml(dup.Kategori)} (${escapeHtml(dup.Catatan || '-')})
+                </div>
+              ` : ''}
             </div>
             <div class="d-flex flex-column gap-1">
               <button type="button" class="btn btn-sm btn-accent py-0 px-2 fw-semibold" onclick="useInboxNotif('${safeId}')">Catat</button>
@@ -2531,6 +2562,8 @@
     document.getElementById('t-keluar').checked = true;
     renderCategoryCards();
     setCurrencyPair('inputNominalDisplay', 'inputNominalRaw', Number(item.Nominal || 0), true);
+    const tglAsli = String(item.Timestamp || '').slice(0, 10);
+    if (tglAsli) document.getElementById('inputTanggal').value = tglAsli;
     document.getElementById('inputCatatan').value = `[${item.Sumber}] ${String(item.Judul || item.TeksAsli || '').slice(0, 120)}`;
 
     const srcLow = String(item.Sumber || '').toLowerCase();
@@ -3367,8 +3400,8 @@
     }
   }
 
-  async function submitTrx(e) {
-    e.preventDefault();
+  async function submitTrx(e, force = false) {
+    if (e) e.preventDefault();
     const btn = document.getElementById('btnSaveTrx');
     if (btn.disabled) return;
 
@@ -3380,18 +3413,21 @@
     const katVal = document.getElementById('inputKategori').value;
     const rekVal = document.getElementById('inputRekening').value || 'Dompet Tunai';
 
-    const possibleDup = state.transaksi.find(t =>
-      String(t.Tanggal).slice(0, 10) === tglVal &&
-      t.Tipe === tipeVal &&
-      t.Kategori === katVal &&
-      Number(t.Nominal) === rawNominal
-    );
-
-    if (possibleDup) {
-      const ok = confirm(
-        `Peringatan Duplikasi:\nSudah ada catatan serupa pada ${tglVal} oleh ${possibleDup.Anggota} sebesar Rp ${rawNominal.toLocaleString('id-ID')} (${katVal}).\n\nTetap simpan sebagai transaksi baru?`
+    if (!force) {
+      const possibleDup = state.transaksi.find(t =>
+        String(t.Tanggal).slice(0, 10) === tglVal &&
+        t.Tipe === tipeVal &&
+        t.Kategori === katVal &&
+        Number(t.Nominal) === rawNominal
       );
-      if (!ok) return;
+
+      if (possibleDup) {
+        const ok = confirm(
+          `Peringatan Duplikasi:\nSudah ada catatan serupa pada ${tglVal} oleh ${possibleDup.Anggota} sebesar Rp ${rawNominal.toLocaleString('id-ID')} (${katVal}).\n\nTetap simpan sebagai transaksi baru?`
+        );
+        if (!ok) return;
+        force = true;
+      }
     }
 
     btn.disabled = true;
@@ -3426,10 +3462,19 @@
             nominal: newTrx.Nominal,
             catatan: newTrx.Catatan,
             rekening: newTrx.Rekening,
-            rekeningTujuan: ''
+            rekeningTujuan: '',
+            force: force
           })
         });
         const data = await res.json();
+        if (data.status === 'duplicate') {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Simpan Catatan';
+          if (confirm(data.message)) {
+            return submitTrx(null, true);
+          }
+          return;
+        }
         if (data.status !== 'success') return alert(data.message);
         if (PENDING_NOTIF_ID) {
           await fetch(API_URL, {
