@@ -280,6 +280,17 @@
   <!-- ===================================================================== -->
   <div id="tab-dashboard" class="tab-content-panel">
 
+    <!-- Banner Antrean Notifikasi Otomatis (Inbox_Notif) -->
+    <div id="inboxNotifCard" class="card card-stat border border-info bg-info-subtle p-3 mb-3 d-none">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="fw-bold small text-info-emphasis">
+          <i class="bi bi-inbox-fill me-1"></i> Notifikasi Bank / E-Wallet Baru
+          <span class="badge bg-info text-dark rounded-pill ms-1" id="inboxNotifCount">0</span>
+        </div>
+      </div>
+      <div id="inboxNotifList" class="d-flex flex-column gap-2"></div>
+    </div>
+
     <!-- Aksi Cepat Khusus Lansia -->
     <div id="seniorQuickActions" class="d-none mb-3">
       <div class="row g-2">
@@ -1149,6 +1160,7 @@
   let LAST_USED_ACCOUNT = localStorage.getItem('fk_last_used_account') || '';
   let LOCAL_BUDGETS = JSON.parse(localStorage.getItem('fk_local_budgets')) || {};
   let isSyncing = false;
+  let PENDING_NOTIF_ID = null;
 
   const AVATAR_LIST = [
     'bi-person-workspace', 'bi-person-heart', 'bi-emoji-smile-fill', 'bi-person-circle',
@@ -1189,7 +1201,8 @@
       { ID: 'ACC-3', NamaRekening: 'Portofolio Investasi', Jenis: 'Investasi', Pemilik: 'Keluarga', SaldoAwal: 0, LimitKredit: 0, Status: 'Aktif', NomorRekening: '' }
     ],
     transaksi: JSON.parse(localStorage.getItem('fk_demo_trx')) || [],
-    tagihan: JSON.parse(localStorage.getItem('fk_demo_bill')) || []
+    tagihan: JSON.parse(localStorage.getItem('fk_demo_bill')) || [],
+    inboxNotif: []
   };
 
   let expenseChartInstance = null;
@@ -2429,6 +2442,7 @@
         if (data.rekening && data.rekening.length) state.rekening = data.rekening;
         state.transaksi = data.transaksi || [];
         state.tagihan = data.tagihan || [];
+        state.inboxNotif = data.inboxNotif || [];
         populateMemberSelectors();
         applyAdaptiveUI();
         renderAll();
@@ -2461,21 +2475,98 @@
     if (recordWarn) recordWarn.classList.toggle('d-none', !needed);
   }
 
+  function renderAll() {
+    updateAccountSetupGuides();
+    renderInboxNotif();
+    renderAccounts();
+    renderDashboard();
+    renderBills();
+    renderRecap();
+    renderHistory();
+  }
+
+  function renderInboxNotif() {
+    const profile = getActiveProfile();
+    const card = document.getElementById('inboxNotifCard');
+    const listEl = document.getElementById('inboxNotifList');
+    const countEl = document.getElementById('inboxNotifCount');
+    if (!card || !listEl || !countEl) return;
+
+    const items = (profile && profile.Peran === 'Admin') ? (state.inboxNotif || []) : [];
+    if (!items.length) {
+      card.classList.add('d-none');
+      return;
+    }
+
+    card.classList.remove('d-none');
+    countEl.textContent = items.length;
+    listEl.innerHTML = items.slice(0, 5).map(n => {
+      const safeId = escapeHtml(n.ID);
+      const safeApp = escapeHtml(n.Sumber || 'Notifikasi');
+      const safeText = escapeHtml(n.TeksAsli || n.Judul || '');
+      const nom = Number(n.Nominal || 0);
+      return `
+        <div class="p-2 rounded-3 bg-body border small">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <span class="badge bg-secondary-subtle text-body mb-1">${safeApp}</span>
+              <div class="fw-bold text-accent">${formatRp(nom)}</div>
+              <div class="text-muted" style="font-size:0.72rem;">${safeText.slice(0, 90)}</div>
+            </div>
+            <div class="d-flex flex-column gap-1">
+              <button type="button" class="btn btn-sm btn-accent py-0 px-2 fw-semibold" onclick="useInboxNotif('${safeId}')">Catat</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="ignoreInboxNotif('${safeId}')">Abaikan</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function useInboxNotif(notifId) {
+    const item = (state.inboxNotif || []).find(n => String(n.ID) === String(notifId));
+    if (!item) return;
+
+    PENDING_NOTIF_ID = item.ID;
+    document.getElementById('t-keluar').checked = true;
+    renderCategoryCards();
+    setCurrencyPair('inputNominalDisplay', 'inputNominalRaw', Number(item.Nominal || 0), true);
+    document.getElementById('inputCatatan').value = `[${item.Sumber}] ${String(item.Judul || item.TeksAsli || '').slice(0, 120)}`;
+
+    const srcLow = String(item.Sumber || '').toLowerCase();
+    const matchedAcc = getVisibleAccounts().find(a => srcLow.includes(String(a.NamaRekening).toLowerCase()));
+    if (matchedAcc) {
+      document.getElementById('inputRekening').value = matchedAcc.NamaRekening;
+    }
+
+    switchTab('catat');
+    setTimeout(() => document.getElementById('inputNominalDisplay').focus(), 150);
+  }
+
+  async function ignoreInboxNotif(notifId) {
+    if (API_URL && FAMILY_TOKEN) {
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'resolveInboxNotif',
+          token: FAMILY_TOKEN,
+          id: notifId,
+          mode: 'ignore'
+        })
+      });
+      await loadData();
+    } else {
+      state.inboxNotif = state.inboxNotif.filter(n => String(n.ID) !== String(notifId));
+      renderInboxNotif();
+    }
+  }
+
   function goToAccountSetup() {
     switchTab('rekening');
     setTimeout(() => {
       const modalEl = document.getElementById('addAccountModal');
       if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }, 180);
-  }
-
-  function renderAll() {
-    updateAccountSetupGuides();
-    renderAccounts();
-    renderDashboard();
-    renderBills();
-    renderRecap();
-    renderHistory();
   }
 
   function getVisibleTransactions() {
@@ -2941,7 +3032,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
 
-    // 1. Hitung posisi saldo per 31 Desember tahun terpilih untuk setiap rekening/e-wallet/investasi/CC
     const accountPositions = visibleAccs.map(acc => {
       const initBal = Number(acc.SaldoAwal || 0);
       const accNameLow = String(acc.NamaRekening).toLowerCase();
@@ -3006,7 +3096,6 @@
       else if (a.posLhk === 'Utang / Kewajiban (Kartu Kredit)') totalUtangCC += Math.max(a.saldoAkhir, 0);
     });
 
-    // 2. Hitung ringkasan penerimaan, pengeluaran & penempatan investasi per kategori selama tahun terpilih
     const incomeByCat = {};
     const expenseByCat = {};
     const investByCat = {};
@@ -3050,7 +3139,7 @@
             <td>${xmlEscape(a.posLhk)}</td>
             <td>${xmlEscape(a.jenis)}</td>
             <td>${xmlEscape(a.nama)}</td>
-            <td style="mso-number-format:'\@';">${xmlEscape(a.nomor)}</td>
+            <td style="mso-number-format:'\\@';">${xmlEscape(a.nomor)}</td>
             <td>${xmlEscape(a.pemilik)}</td>
             <td style="mso-number-format:'#,##0';">${a.saldoAkhir}</td>
           </tr>
@@ -3342,10 +3431,26 @@
         });
         const data = await res.json();
         if (data.status !== 'success') return alert(data.message);
+        if (PENDING_NOTIF_ID) {
+          await fetch(API_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'resolveInboxNotif',
+              token: FAMILY_TOKEN,
+              id: PENDING_NOTIF_ID,
+              mode: 'done'
+            })
+          });
+          PENDING_NOTIF_ID = null;
+        }
         await loadData();
       } else {
         state.transaksi.push(newTrx);
         localStorage.setItem('fk_demo_trx', JSON.stringify(state.transaksi));
+        if (PENDING_NOTIF_ID) {
+          state.inboxNotif = state.inboxNotif.filter(n => String(n.ID) !== String(PENDING_NOTIF_ID));
+          PENDING_NOTIF_ID = null;
+        }
         renderAll();
       }
 
