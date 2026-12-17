@@ -2507,7 +2507,9 @@
     const countEl = document.getElementById('inboxNotifCount');
     if (!card || !listEl || !countEl) return;
 
-    const items = (profile && profile.Peran === 'Admin') ? (state.inboxNotif || []) : [];
+  const items = (profile && profile.Peran === 'Admin')
+      ? (state.inboxNotif || []).filter(n => Number(n.Nominal || 0) > 0)
+      : [];
     if (!items.length) {
       card.classList.add('d-none');
       return;
